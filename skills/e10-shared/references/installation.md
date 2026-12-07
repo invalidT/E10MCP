@@ -33,11 +33,11 @@ $p = npm config get prefix
 
 ```bash
 # 方式 A：从本仓库安装（推荐，离线可用）
-cd D:/公司文件/智能工具/E10_MCP
+cd <项目目录>
 npm link                 # 等价于 npm install -g .，会注册 e10 / e10-mcp 两个命令
 
 # 方式 B：直接把仓库目录加入 PATH，用 node 直接跑
-node D:/公司文件/智能工具/E10_MCP/bin/e10.js --version
+node <项目目录>/bin/e10.js --version
 ```
 
 `npm link` 失败（权限/EACCES）时，不要加 `sudo`，改用方式 B，或执行
@@ -79,7 +79,7 @@ CLI 输出 `http://127.0.0.1:<port>/login?...`，客户端打开后页面立刻�
   "mcpServers": {
     "e10": {
       "command": "node",
-      "args": ["D:/公司文件/智能工具/E10_MCP/bin/e10-mcp.js"]
+      "args": ["<项目目录>/bin/e10-mcp.js"]
     }
   }
 }

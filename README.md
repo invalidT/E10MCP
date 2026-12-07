@@ -42,7 +42,7 @@
 ## 二、快速开始
 
 ```bash
-cd D:/公司文件/智能工具/E10_MCP
+cd <项目目录>
 
 # 1) 安装 CLI（离线可用，无第三方依赖）
 npm link                      # 或：npm install -g .
@@ -246,6 +246,7 @@ e10 auth serve --port 17680 --open
 
 | 技能 | 覆盖 |
 | --- | --- |
+| `e10-connect` | **一键连接**：只给地址 → 浏览器输账号密码 → 自动探测系统、抓取凭据、换令牌、验证，全程不索要应用凭据 |
 | `e10-shared` | 底座规则：安装、输出契约、写操作确认、安全红线 |
 | `e10-auth` | E9/E10 授权、令牌、多环境、排障 |
 | `e10-org` | 部门、人员、岗位、同步 |
@@ -275,7 +276,7 @@ node install.mjs --force         # 覆盖更新
   "mcpServers": {
     "e10": {
       "command": "node",
-      "args": ["D:/公司文件/智能工具/E10_MCP/bin/e10-mcp.js"]
+      "args": ["<项目目录>/bin/e10-mcp.js"]
     }
   }
 }

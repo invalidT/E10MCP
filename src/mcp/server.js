@@ -8,7 +8,7 @@
  *
  * 启动：e10 mcp   或   node bin/e10-mcp.js
  * 配置示例（Claude Desktop / WorkBuddy 自定义连接器）：
- *   { "mcpServers": { "e10": { "command": "node", "args": ["D:/公司文件/智能工具/E10_MCP/bin/e10-mcp.js"] } } }
+ *   { "mcpServers": { "e10": { "command": "node", "args": ["<项目目录>/bin/e10-mcp.js"] } } }
  */
 
 const readline = require('node:readline');
