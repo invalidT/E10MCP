@@ -42,8 +42,8 @@ await page.waitForTimeout(1000);   // 等 React state 稳定
 await page.locator('button').filter({ hasText: '登录' }).click();
 ```
 
-验证登录是否真的发出请求：监听 `/papi/passport/login/pclogin`（E10）或
-`/api/hrm/login/checkLogin`（E9）的 POST。有请求且 URL 跳离 `/login` 即成功。
+验证登录是否真的发出请求：监听 `/papi/passport/login/pclogin` 的 POST。
+有请求且 URL 跳离 `/login` 即成功。
 注意判断"填值是否生效"时，除了读 `el.value`，还要确认 React 事件已触发。
 
 ## 页面脚本异常（按钮点不动）
@@ -56,7 +56,7 @@ await page.locator('button').filter({ hasText: '登录' }).click();
    `route.fulfill` 返回 CDN 的 jQuery；导航前设置，导航后用 `typeof window.jQuery === 'function'` 验证；
 2. 若 jQuery 已加载但仍点不动，多半是 React 填值问题，按上面"React 原生 setter"一节处理；
 3. 仍无效则**绕开页面 JS**，直接复现登录请求：
-   - 定位登录接口（E10 前端为 `POST /papi/passport/login/pclogin`，E9 为 `POST /api/hrm/login/checkLogin`）；
+   - 登录接口为 `POST /papi/passport/login/pclogin`；
    - 密码字段通常经 RSA 公钥加密，公钥在页面全局 `window.passport_runInfo.publicKey`；
    - 在 page 上下文里调用页面自带的加密函数组装请求，避免自己实现加密；
    - 用 `page.evaluate` 发请求，cookie 由浏览器自动携带；

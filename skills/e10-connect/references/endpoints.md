@@ -7,9 +7,8 @@
 
 | 顺序 | 路径 | 方法 | 判定 |
 | --- | --- | --- | --- |
-| 1 | `/oauth2/ip/getOpenIp` | GET | 业务 JSON → E10 开放平台在线 |
-| 2 | `/papi/sso/oauth2.0/authorize?client_id=probe&response_type=code` | GET | 302 或授权页 HTML → E10 集成中心原生 OAuth2 可用 |
-| 3 | `/api/ec/dev/auth/applytoken` | POST | JSON（含 status/token）→ E9 |
+| 1 | `/papi/sso/oauth2.0/authorize?client_id=probe&response_type=code` | GET | 302 或授权页 HTML → E10 集成中心原生 OAuth2 可用（优先） |
+| 2 | `/oauth2/ip/getOpenIp` | GET | 业务 JSON → E10 开放平台在线（回退） |
 
 判定逻辑：返回 `text/html` 且是登录页 → 登录态失效，重新登录；
 返回业务 JSON 或 302 到业务页 → 登录态有效。
@@ -44,16 +43,6 @@ GET /api/ec/dev/auth/app/list
 ```
 读取字段：`appKey`、`appSecret`、`corpid`（corpid 也可能在页面全局 `window.__CORPID__` 或开发者资料区）。
 
-### E9
-```
-GET /api/ec/dev/auth/app/list       （需登录态）
-```
-前端路由：
-```
-/wui/index.html#/main/ecp/ecApp
-```
-读取字段：`appid`、公钥 `spk`（或 `appsecret`）、默认操作人 `userid`。
-
 ## 3. 新建应用（读到已有应用失败时）
 
 若管理页面提供「新建」按钮，在浏览器里点选：
@@ -72,7 +61,6 @@ GET /api/ec/dev/auth/app/list       （需登录态）
 | E10 原生 密码 | 同上 | `grant_type=password`, `client_id`, `client_secret`, `username`, `password` |
 | E10 开放平台 | `POST /oauth2/access_token` | `app_key`, `app_secret`, `grant_type=authorization_code`, `code` |
 | E10 开放平台 本系统令牌 | `POST /oauth2/get_logintoken` | `app_key`, `app_security`, `account`（+可选 `authType`） |
-| E9 | `POST /api/ec/dev/auth/applytoken` | header `appid`/`time`/`secret`（RSA 签名） |
 
 上层统一走 `e10 auth login` / `e10 config init`，不要手工拼这些请求。
 

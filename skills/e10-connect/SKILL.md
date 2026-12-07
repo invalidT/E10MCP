@@ -1,18 +1,22 @@
 ---
 name: e10-connect
-description: 一键连接泛微 E9/E10 —— 只需要客户提供 OA 地址，打开浏览器让客户输入账号密码，随后自动探测系统类型、抓取/创建应用凭据、换取令牌、保存会话并验证。全程不向客户索要 corpid / app_key / app_secret / appid / spk。用户说「连接 OA」「接入系统」「配置环境」「帮我连一下」「一键连接」「免凭据接入」时使用。
+description: 一键连接私有化泛微 E10 —— 只需要客户提供 OA 地址，打开浏览器让客户输入账号密码，随后自动探测系统类型、抓取/创建应用凭据、换取令牌、保存会话并验证。全程不向客户索要 corpid / app_key / app_secret。用户说「连接 OA」「接入系统」「配置环境」「帮我连一下」「一键连接」「免凭据接入」「登录 E10」时使用，也是所有 e10-* 技能未登录时的默认授权入口。
 metadata:
   ai.workbuddy.display_name: 泛微OA一键连接
   ai.workbuddy.display_name_en: Weaver OA One-click Connect
   ai.workbuddy.description_zh: 只给地址、浏览器输账密，自动探测系统、抓取凭据、换令牌并验证，不索要应用凭据。
   ai.workbuddy.description_en: Connect with only a URL and browser login; auto-detect system, obtain app credentials, exchange token and verify.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 1.1.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared"]'
+  ai.workbuddy.cliHelp: e10 auth --help
 ---
-**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**，安装检查、输出契约与安全红线对本技能同样生效。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**，安装检查、连接器判据、CLI 独占凭证与安全红线对本技能同样生效。
 浏览器操作细节见 [`references/browser-flow.md`](references/browser-flow.md)，接口固定路径见 [`references/endpoints.md`](references/endpoints.md)。
+
+**本技能是所有 `e10-*` 业务技能未登录时的默认授权入口**：任何业务技能检测到未登录 / 令牌失效时，
+先按本技能的流程引导用户连接，不要在拿到地址前反复重试业务命令。判定 `--is-connector` 的写法见 `e10-shared` 第一节。
 
 # 泛微 OA 一键连接
 
@@ -20,7 +24,7 @@ metadata:
 
 **只向客户要一样东西：OA 地址。**
 账号密码由客户在浏览器登录页亲自输入，凭据由本技能从登录后的页面/接口自动获取。
-禁止在对话里询问或复述：corpid、app_key、app_secret、client_id、client_secret、appid、spk、账号密码。
+禁止在对话里询问或复述：corpid、app_key、app_secret、client_id、client_secret、账号密码。
 
 ## 固定流程（六步，按顺序执行，不要跳步）
 
@@ -39,7 +43,7 @@ metadata:
 然后**等待客户在浏览器里完成登录**——用轮询检查 URL 是否离开登录页，
 或检查页面是否出现登录后的主页元素。不要设置过短的超时（给客户 1-2 分钟）。
 
-客户登录成功后，浏览器会话里就有了登录态 cookie（E10 常见 `ETEAMSID` / `JSESSIONID`，E9 为 `JSESSIONID`）。
+客户登录成功后，浏览器会话里就有了登录态 cookie（E10 常见 `ETEAMSID` / `JSESSIONID`）。
 后续所有"抓凭据"的动作都在**这个已登录的浏览器上下文里**执行，复用它的 cookie。
 
 ### 3. 自动探测系统类型与协议
@@ -47,11 +51,10 @@ metadata:
 
 | 探测路径 | 判定 |
 | --- | --- |
-| `GET <BASE>/oauth2/ip/getOpenIp` | 返回业务 JSON（非登录页 HTML）→ E10 开放平台 |
-| `GET <BASE>/papi/sso/oauth2.0/authorize?client_id=probe` | 302/HTML → E10 集成中心原生 OAuth2 可用 |
-| `POST <BASE>/api/ec/dev/auth/applytoken` | 200/400/405 JSON → E9 |
+| `GET <BASE>/papi/sso/oauth2.0/authorize?client_id=probe` | 302/HTML → E10 集成中心原生 OAuth2 可用（优先） |
+| `GET <BASE>/oauth2/ip/getOpenIp` | 返回业务 JSON（非登录页 HTML）→ E10 开放平台可用 |
 
-记下系统类型（`e10` / `e9`）和可用协议（`open` / `native`）。
+记下可用协议（`native` / `open`），默认优先 native。
 若返回的是登录页 HTML，说明登录态没生效，回到第 2 步。
 
 ### 4. 登录后抓取/创建应用凭据
@@ -79,25 +82,20 @@ metadata:
 ```
 读取任一已发布应用的 `app_key` / `app_secret` 与租户 `corpid`。
 
-#### E9
-E9 需要 `appid` + 公钥 `spk`。在已登录浏览器里访问系统管理后台的集成/开放平台页面读取。
-若确实没有，读取失败时按 [`references/endpoints.md`](references/endpoints.md) 的降级说明处理。
-
 **凭据只保留在本机内存，随后立即写入 CLI profile（第 5 步），不要回显到对话。**
+所有管理路径都读不到时，按 [`references/endpoints.md`](references/endpoints.md) 的降级说明处理，
+不要猜测凭据、不要反复试探路径。
 
 ### 5. 写入配置并换令牌
 把抓到的凭据交给 CLI 保存到本机 `~/.e10-mcp`（CLI 内部处理，不经过对话）：
 
 ```bash
-# E10 原生 OAuth2
+# E10 原生 OAuth2（优先）
 e10 config init --base-url <BASE> --oauth-protocol native \
   --app-key <client_id> --app-secret <client_secret>
-# E10 开放平台
+# E10 开放平台（回退）
 e10 config init --base-url <BASE> \
   --corpid <corpid> --app-key <app_key> --app-secret <app_secret>
-# E9
-e10 config init --system e9 --base-url <BASE> \
-  --appid <appid> --spk @<spk路径> --userid <userid>
 ```
 
 然后换取令牌（任选其一，按协议）：
