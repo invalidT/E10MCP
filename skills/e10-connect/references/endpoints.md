@@ -76,6 +76,27 @@ GET /api/ec/dev/auth/app/list
   说明新版把开放平台能力也收敛到了 `/api/` 前缀下；
 - 若当前账号无管理权限（页面提示"请登录租户管理平台"等），换管理员账号登录浏览器，仍不索要凭据本身。
 
+## 门户内部业务接口（实测固化，2026-12-07）
+
+以下路径在真实新版 E10（10.0.2501.01）登录态下实测有效：**cookie 会话直调即可，
+无需 app 凭据**。前提：浏览器登录态有效（`credentials: 'include'`）。这是
+"凭据抓取失败时的可用降级路径"——业务数据照样能拿。
+
+| 用途 | 方法与路径 | 入参 | 取数位置 |
+| --- | --- | --- | --- |
+| 应用全部菜单 | `GET /api/cusapp/app/allMenus?appId=workflow&terminalType=PC` | appId | 数组元素 `menuName` / `pageId`（如"提交申请"→`/newflow`） |
+| **可建流程全量** | `POST /api/workflow/list/newflow/getNewFlowListData` | `{"wfpBelongTypeCode":"1","loadOfsFlow":1,"clientCtrl":1}` | `data.listData`（88 条，字段 `workflowname`/`workflowid`/`type`）+ `data.newFlowITreeData`（分类树） |
+| 常用流程 | `POST /api/workflow/list/wfcenter/getQuickApplyListData` | `{}` | `data.newFlowDatas.usedtodo` |
+| 待办统计/列表 | `POST /api/workflow/list/wfcenter/getTodoCenterCounts`、`getTodoCenterListData` | 见页面请求 | - |
+| 首页流程统计 | `POST /api/workflow/report/homepage/getSummaryDatas` | 见页面请求 | - |
+
+页面路由：提交申请页 `/workflow/newflow`；流程中心 `/workflow/list/center`。
+前端路由跳转规律：菜单 `pageId` 拼在 `/workflow` 应用前缀后。
+
+**索引原则（重要）**：抓包得到的路径必须当次回写进本文件，逐条注明环境版本、
+入参原文、取数位置——下次遇到同类环境直接查表调用，不再现场摸索。
+若当前环境版本不同，仍按上面"新版 E10"小节的方法监听 XHR 反推，再回写。
+
 ## 降级说明
 
 若所有凭据路径都失败（例如应用列表接口在当前版本不存在）：
