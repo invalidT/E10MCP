@@ -69,7 +69,7 @@
 
 #### P1-1 记忆系统
 
-**问题**：官方通过 `workflow.memoryPrompt` / `memoryExtract` 把"业务别名→工作流 ID""字段含义""选项值"存起来，越用越懂客户 OA。本项目每次都从零开始。
+**问题**：官方通过 workflow 域的 memoryPrompt / memoryExtract 两个 operation 把"业务别名→工作流 ID""字段含义""选项值"存起来，越用越懂客户 OA。本项目每次都从零开始。
 
 **改造**：
 - CLI 新增 `e10 memory get|set|extract`，存储位置沿用 `~/.e10-mcp`（按 profile 隔离）。
@@ -85,7 +85,7 @@
 
 **改造**：
 - `src/output.js` 增加 `render` 能力：operation 可在 catalog 里声明渲染模板，或 CLI 对常见列表（todo/done/org users/crm list）内置卡片渲染。
-- `e10 api call ... --json` 的 envelope 增加 `renderMarkdown` 字段（可选）。
+- `e10 api call <operation> --json` 的 envelope 增加 `renderMarkdown` 字段（可选）。
 - 大结果（超过预算）落盘并返回 `{ refId, summary, fields }`，与官方 `json-output-contract` 一致。
 - `e10-shared` 的输出契约章节改成：有 `renderMarkdown` 必须原样输出，没有才按摘要规则自行组织。
 
