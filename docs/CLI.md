@@ -1,0 +1,166 @@
+# CLI 命令参考
+
+> 所有命令前缀 `e10`。未安装全局命令时用 `node bin/e10.js`。
+
+## 0. 全局参数（写在命令前后都生效）
+
+| 参数 | 说明 |
+| --- | --- |
+| `--base-url <域名>` | **只给域名即可登录**：`e10 --base-url oa.example.com auth login`。协议省略时补 `https://`，环境名按域名自动派生，多套 OA 互不覆盖 |
+| `--profile <名称>` | 显式指定环境（可选） |
+| `--is-connector true` | 连接器模式：不自开浏览器，只输出授权地址并阻塞等待调用方打开页面 |
+| `--agent_type <标识>` | 调用方标识（`workbuddy` 等），仅记录 |
+| `--json` | 输出 JSON（脚本/宿主解析用） |
+| `--help` / `--version` | 帮助 / 版本 |
+
+连接器（`ai.workbuddy/cli.json`）里的授权命令是：
+
+```bash
+e10 --is-connector true auth login --agent_type workbuddy
+```
+
+它会在 stdout 输出一行 `http://127.0.0.1:<port>/login?...`，宿主打开后页面立刻跳转 OA 授权页；
+登录完成 CLI 退出 0，宿主按 `statusMatchJson: { "loggedIn": "true" }` 判断连接状态。
+
+如果连接器只服务某一套 OA，可把 `authUrlDomain` 写成该 OA 域名，并设置同名环境变量
+`E10_AUTH_URL_DOMAIN=<该域名>`，CLI 就会直接输出 OA 的 `/oauth2/authorize` 地址，不经过本地中转页。
+
+## 1. 配置 `e10 config`
+
+| 命令 | 说明 |
+| --- | --- |
+| `e10 config init --base-url <url> [--app-key ...] [--app-secret ...] [--corpid ...] [--userid ...] [--system e10\|e9] [--auth-mode ...] [--profile 名称]` | 创建/覆盖 profile（E10 默认 oauth2；E9 传 `--appid --spk --userid`） |
+| `e10 config set --userid 1001` / `e10 config set corpid=xxx` | 修改单项配置，支持 `key=value` |
+| `e10 config show [--reveal] [--json]` | 查看当前 profile（默认脱敏） |
+| `e10 config list` | 列出所有 profile |
+| `e10 config use <名称>` | 切换默认 profile |
+| `e10 config remove <名称> --yes` | 删除 profile 与其令牌 |
+| `e10 config encrypt --type aes --key 16位 --mode ecb\|cbc\|cfb [--iv ...]` | 配置 AES 数据加密 |
+| `e10 config encrypt --type rsa --public-key @pub.pem --private-key @pri.pem` | 配置 RSA 数据加密 |
+| `e10 config encrypt --type none` | 关闭加密 |
+| `e10 config path` | 显示配置/令牌存放路径 |
+
+配置项与字段对应：
+
+| 字段 | 含义 | 适用 |
+| --- | --- | --- |
+| `baseUrl` | OA 访问地址（不带 `/api`） | 全部 |
+| `system` | `e10` / `e9` | 全部 |
+| `authMode` | `oauth2` / `noauth` / `basic` / `normal` / `appid` | 全部 |
+| `corpid` / `appKey` / `appSecret` | E10 OAuth2 凭据 | E10 |
+| `accessToken` | 无认证永久令牌 | E10 |
+| `accessName` / `accessPwd` / `secretKey` / `pwdHash` | Basic / 普通认证 | E10 |
+| `userId` | 默认操作人（业务接口的 `userid`） | 全部 |
+| `e9.appid` / `e9.spk` / `e9.userId` | E9 凭据 | E9 |
+| `encrypt` | `{type, mode, key, iv, publicKey, privateKey}` | 可选 |
+
+## 2. 授权 `e10 auth`
+
+| 命令 | 说明 |
+| --- | --- |
+| `e10 --base-url <域名> auth login` | **推荐**：只给域名，自动识别 E9/E10 → 打开对应系统的授权页 → 会话（令牌+身份）自动保存 |
+| `e10 auth login` | 打开**应用授权页**（域名已记住时用） |
+| `e10 auth login --force` | 忽略现有会话，强制重新授权 |
+| `e10 auth login --is-connector true` | 连接器模式：输出授权地址后阻塞等待（由宿主打开页面） |
+| `e10 auth login --account <账号> --password <密码>` | 无浏览器的账号登录（E10 / E9 均可） |
+| `e10 auth login --direct` | 仅用应用凭据换令牌（CI / 服务端），不产生人员身份 |
+| `e10 auth serve [--port 17680] [--host 127.0.0.1] [--open]` | 启动授权网关（常驻，多终端共享） |
+| `e10 auth status [--check] [--json]` | 登录状态、登录方式、身份候选；`--check` 额外调用一次真实接口 |
+| `e10 auth identity` | 列出该会话下的全部身份（`*` 为当前身份） |
+| `e10 auth identity use <序号\|账号\|userid>` | 切换当前操作身份 |
+| `e10 auth identity remove <序号\|账号\|userid>` | 移除某个身份 |
+| `e10 auth token [--code <code>] [--force] [--reveal] [--json]` | 获取令牌（自动刷新） |
+| `e10 auth refresh` | 强制刷新 |
+| `e10 auth set-token --token <值> [--expires-in 7200] [--refresh-token ...]` | 手工写入令牌（保留已有身份） |
+| `e10 auth logout [--all]` | 清除会话（`--all` 清全部 profile） |
+| `e10 auth code [--state xxx]` | 仅获取 OAuth2 code（调试） |
+
+**多身份规则**：会话里只解析出一个身份时自动选中；解析出多个时不猜，
+调用需要 `userid` 的接口会返回 `auth/ambiguous_identity` 并列出候选，
+用 `e10 auth identity use <序号>` 选定，或在单次调用上加 `--as <账号|userid>`。
+
+## 3. 接口 `e10 api`
+
+| 命令 | 说明 |
+| --- | --- |
+| `e10 api list [--group <分组>] [--search <关键词>] [--limit 80] [--json]` | 检索 operation |
+| `e10 api groups` | 分组统计 |
+| `e10 api schema <id> [--json]` | 查看方法、路径、参数表、备注 |
+| `e10 api call <id> [--input-json '<json>'] [--input <file>] [--param k=v] [--query k=v] [--as 身份] [--auth-in query\|header] [--dry-run] [--output <file>] [--file field=@path] [--json]` | 调用接口 |
+
+`api call` 细节：
+
+- `--param` 可重复，自动识别数字/布尔/JSON，支持 `a.b.c` 嵌套键；
+- 路径参数（如 `doc.download` 的 `{fileId}`）从入参中取，缺失会报 `path_param_missing`（退出码 2）；
+- CLI 自动注入认证参数，并从 profile 补 `userid`；
+- `--dry-run` 打印实际请求（URL 中的敏感参数已脱敏），不发请求；
+- `--file 字段名=@路径` 走 multipart 上传；
+- `--output` 把 `data` 落盘。
+
+接口定位支持四种写法：`id`（`workflow.todo`）、路径（`/api/workflow/...`）、中文标题（`待办流程列表`）、模糊关键词（歧义时会列出候选）。
+
+## 4. 业务快捷命令
+
+| 命令 | 说明 | 关键参数 |
+| --- | --- | --- |
+| `e10 org depts` | 部门列表 | `--dept <id>`、`--status` |
+| `e10 org tree` | 组织树（含分部） | — |
+| `e10 org users --dept <id>` | 部门成员 | `--child 0\|1`、`--status normal\|ALL` |
+| `e10 org search-user --name 张三` | 按姓名/工号搜人 | `--job-num`、`--account` |
+| `e10 org user <userid>` | 人员详情 | — |
+| `e10 workflow todo` | 待办 | `--name`、`--page`、`--size` |
+| `e10 workflow done` / `mine` | 已办 / 我发起 | 同上 |
+| `e10 workflow todo-count` / `done-count` / `mine-count` | 数量统计 | — |
+| `e10 workflow detail <requestId>` | 流程流转数据 | — |
+| `e10 workflow log <requestId>` | 签字意见 | — |
+| `e10 workflow approve <requestId>` | 同意 | `--remark`、`--node-id` |
+| `e10 workflow reject <requestId>` | 退回 | `--remark`（必填）、`--to-type`、`--to-node` |
+| `e10 workflow withdraw <requestId>` | 撤回 | `--remark` |
+| `e10 workflow defs` | 流程定义 | `--name`、`--type`、`--status` |
+| `e10 form categories` | 表单分类 | — |
+| `e10 form fields --form-id <id>` | 表单字段 | — |
+| `e10 form data --form-id <id>` | 表单数据 | `--page`、`--size` |
+| `e10 crm customers --keyword 泛微` | 搜索客户 | `--page`、`--size` |
+| `e10 crm contacts --keyword 张三` | 搜索联系人 | — |
+| `e10 crm opportunity --id <id>` | 商机详情 | — |
+| `e10 project mine` | 我的项目 | — |
+| `e10 attend balance` | 假期余额 | — |
+| `e10 doc list --folder <id>` | 目录文档 | `--param current=1` |
+| `e10 doc download --file-id <id> [--save 路径]` | 下载文件 | — |
+| `e10 doc upload --file @D:/a.docx` | 上传文件 | `--param folderId=` |
+| `e10 commands` | 列出全部快捷命令 | — |
+
+所有快捷命令都支持 `--param` 追加参数、`--json` 输出完整信封、`--profile` 指定环境。
+
+## 5. 其它
+
+| 命令 | 说明 |
+| --- | --- |
+| `e10 doctor [--check]` | 环境自检（Node、目录、配置、凭据、网关） |
+| `e10 mcp` | 以 MCP Server（stdio）运行 |
+| `e10 help` / `e10 --version` | 帮助 / 版本（含接口目录版本与数量） |
+
+## 6. 退出码
+
+| 码 | type | 含义 |
+| --- | --- | --- |
+| 0 | — | 成功 |
+| 1 | unknown | 未捕获异常（`E10_DEBUG=1` 看堆栈） |
+| 2 | usage | 参数/接口定位/路径参数问题 |
+| 3 | config | profile 缺失、凭据不全 |
+| 4 | auth | 未登录、令牌失效、code 无效、IP 白名单 |
+| 5 | api | 开放平台返回 errcode≠0 |
+| 6 | network | 连接/超时/证书 |
+
+## 7. 环境变量
+
+| 变量 | 作用 |
+| --- | --- |
+| `E10_MCP_HOME` | 配置目录（默认 `~/.e10-mcp`） |
+| `E10_PROFILE` | 默认 profile |
+| `E10_BASE_URL` / `E10_CORPID` / `E10_APP_KEY` / `E10_APP_SECRET` / `E10_USER_ID` | 覆盖 profile 连接信息 |
+| `E10_TIMEOUT_MS` | 请求超时，默认 30000 |
+| `E10_GATEWAY` / `E10_GATEWAY_PORT` | 授权网关地址/端口 |
+| `E10_JSON_ERRORS=1` | 错误也输出 JSON |
+| `E10_DEBUG=1` / `E10_VERBOSE=1` | 调试堆栈 / 打印实际调用 |
+| `NODE_EXTRA_CA_CERTS` | 自签证书 CA |

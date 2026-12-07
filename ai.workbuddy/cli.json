@@ -1,0 +1,41 @@
+{
+  "runtime": {
+    "type": "node",
+    "version": ">=18"
+  },
+  "init": {
+    "darwin": "npm install -g .",
+    "linux": "npm install -g .",
+    "win32": "npm install -g ."
+  },
+  "versionCheck": {
+    "command": {
+      "darwin": "e10 --version",
+      "linux": "e10 --version",
+      "win32": "e10.cmd --version"
+    },
+    "minVersion": "1.0.0",
+    "versionPattern": "(\\d+\\.\\d+\\.\\d+)"
+  },
+  "auth": {
+    "darwin": "e10 --is-connector true auth login --agent_type workbuddy",
+    "linux": "e10 --is-connector true auth login --agent_type workbuddy",
+    "win32": "e10.cmd --is-connector true auth login --agent_type workbuddy"
+  },
+  "unAuth": {
+    "darwin": "e10 --is-connector true auth logout --all",
+    "linux": "e10 --is-connector true auth logout --all",
+    "win32": "e10.cmd --is-connector true auth logout --all"
+  },
+  "status": {
+    "darwin": "e10 --is-connector true --json auth status",
+    "linux": "e10 --is-connector true --json auth status",
+    "win32": "e10.cmd --is-connector true --json auth status"
+  },
+  "statusMatchJson": {
+    "loggedIn": "true"
+  },
+  "authUrlDomain": "127.0.0.1",
+  "authWaitForExit": true,
+  "authSuppressBrowser": true
+}

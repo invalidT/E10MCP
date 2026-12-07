@@ -1,0 +1,193 @@
+'use strict';
+
+/**
+ * e10 api —— 接口目录浏览与直接调用
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { E10Error } = require('../errors');
+const catalog = require('../catalog');
+const store = require('../config');
+const { out, json, table, printResult } = require('../output');
+const { flagStr, flagBool, flagInt } = require('../args');
+const { OpenApiClient } = require('../client');
+
+function setDeep(target, dottedKey, value) {
+  const parts = dottedKey.split('.');
+  let node = target;
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    node[parts[i]] = node[parts[i]] || {};
+    node = node[parts[i]];
+  }
+  node[parts[parts.length - 1]] = value;
+}
+
+/** 解析 --param k=v / --query k=v，支持 a.b.c 形式的嵌套键与 JSON 值 */
+function parsePairs(values) {
+  const result = {};
+  const list = values === undefined ? [] : Array.isArray(values) ? values : [values];
+  for (const item of list) {
+    if (typeof item !== 'string') continue;
+    const idx = item.indexOf('=');
+    if (idx < 0) throw new E10Error('usage', 'bad_param', `参数格式应为 k=v，收到：${item}`);
+    const k = item.slice(0, idx).trim();
+    const rawV = item.slice(idx + 1);
+    let v = rawV;
+    if (/^\s*[[{]/.test(rawV)) {
+      try {
+        v = JSON.parse(rawV);
+      } catch {
+        v = rawV;
+      }
+    } else if (rawV === 'true' || rawV === 'false') {
+      v = rawV === 'true';
+    } else if (/^-?\d+(\.\d+)?$/.test(rawV) && rawV.length < 16) {
+      v = Number(rawV);
+    }
+    setDeep(result, k, v);
+  }
+  return result;
+}
+
+function readInput(flags) {
+  let input = {};
+  if (flags['input-json']) {
+    const raw = flagStr(flags, 'input-json');
+    try {
+      input = JSON.parse(raw);
+    } catch (e) {
+      throw new E10Error('usage', 'bad_input_json', `--input-json 不是合法 JSON：${e.message}`);
+    }
+  } else if (flags.input) {
+    const file = flagStr(flags, 'input');
+    if (!fs.existsSync(file)) throw new E10Error('usage', 'file_not_found', `输入文件不存在：${file}`);
+    const raw = fs.readFileSync(file, 'utf8');
+    try {
+      input = JSON.parse(raw);
+    } catch (e) {
+      throw new E10Error('usage', 'bad_input_file', `输入文件不是合法 JSON：${e.message}`);
+    }
+  }
+  return { ...input, ...parsePairs(flags.param) };
+}
+
+function list(positional, flags) {
+  const group = flagStr(flags, 'group');
+  const search = flagStr(flags, 'search', positional[0]);
+  const limit = flagInt(flags, 'limit', 80);
+  const { total, items } = catalog.list({ group, search, limit });
+  if (flagBool(flags, 'json')) {
+    return json({ total, items: items.map(catalog.brief) });
+  }
+  out(`共 ${total} 个接口${group ? `（分组 ${group}）` : ''}${search ? `，关键词「${search}」` : ''}，显示前 ${items.length} 个：`);
+  out('');
+  out(
+    table(
+      items.map((op) => [op.id, op.method, op.path, op.title]),
+      ['id', '方法', '路径', '说明'],
+    ),
+  );
+  if (total > items.length) out(`\n（还有 ${total - items.length} 个，可加 --limit 或 --group/--search 收窄）`);
+}
+
+function groups() {
+  const rows = catalog.groups().map(([g, n]) => [g, String(n)]);
+  out(table(rows, ['分组', '接口数']));
+}
+
+function schema(positional, flags) {
+  const op = catalog.resolve(positional[0]);
+  const payload = {
+    id: op.id,
+    title: op.title,
+    domain: op.domain,
+    group: op.group,
+    method: op.method,
+    path: op.path,
+    summary: op.summary,
+    notes: op.notes,
+    params: op.params,
+    subParams: op.subParams,
+  };
+  if (flagBool(flags, 'json')) return json(payload);
+
+  out(`${op.title}　[${op.id}]`);
+  out(`${op.method} ${op.path}${op.methodNote ? `（${op.methodNote}）` : ''}`);
+  if (op.summary) out(`说明：${op.summary}`);
+  if (op.notes.length) {
+    out('备注：');
+    for (const n of op.notes) out(`  - ${n}`);
+  }
+  out('');
+  const rows = op.params
+    .filter((p) => !['access_token', 'access_name', 'access_pwd', 'secret_key', 'corpid'].includes(p.name))
+    .map((p) => [p.name, p.required ? '是' : '', p.type, p.desc.slice(0, 90)]);
+  out(table(rows, ['参数', '必填', '类型', '说明']));
+  for (const sub of op.subParams) {
+    out('');
+    out(`${sub.caption}：`);
+    out(
+      table(
+        sub.params.map((p) => [p.name, p.required ? '是' : '', p.type, p.desc.slice(0, 90)]),
+        ['参数', '必填', '类型', '说明'],
+      ),
+    );
+  }
+  const nested = op.params.filter((p) => p.name.includes('.'));
+  if (nested.length) {
+    out('');
+    out('注意：参数名中带「.」的是嵌套结构字段，请用 --input-json 传嵌套 JSON。');
+  }
+  out('');
+  out(`调用示例：e10 api call ${op.id} --input-json '{"${op.params.find((p) => p.required && !/access_token/.test(p.name))?.name || 'key'}":"value"}'`);
+}
+
+async function call(positional, flags) {
+  const ref = positional[0];
+  const op = catalog.resolve(ref);
+  const input = readInput(flags);
+  const profile = store.getProfile(flagStr(flags, 'profile'));
+  const as = flagStr(flags, 'as');
+  if (as) profile.as = as;
+  const client = new OpenApiClient(profile);
+  const authIn = flagStr(flags, 'auth-in', 'query');
+  const extraQuery = parsePairs(flags.query);
+
+  // 文件上传：--file 字段名=@本地路径
+  if (flags.file) {
+    const spec = flagStr(flags, 'file');
+    const m = spec.match(/^([\w.-]+)?=?@?(.+)$/);
+    const fieldName = m && m[1] ? m[1] : 'file';
+    const filePath = m ? m[2] : spec;
+    const result = await client.upload(op.path, { file: filePath, fields: input, fieldName });
+    return printResult({ ok: true, operation: { id: op.id, method: op.method, path: op.path }, data: result.data }, {
+      asJson: flagBool(flags, 'json'),
+    });
+  }
+
+  const result = await client.call(op, input, {
+    authIn,
+    extraQuery,
+    dryRun: flagBool(flags, 'dry-run'),
+  });
+
+  if (flagBool(flags, 'dry-run')) {
+    out('请求预览（未发送）：');
+    json(result.request);
+    return;
+  }
+
+  const output = flagStr(flags, 'output');
+  if (output) {
+    fs.mkdirSync(path.dirname(path.resolve(output)), { recursive: true });
+    fs.writeFileSync(output, JSON.stringify(result.data, null, 2), 'utf8');
+    if (!flagBool(flags, 'json')) out(`✓ 已保存响应到 ${output}`);
+    else json({ ok: true, savedTo: path.resolve(output) });
+    return;
+  }
+
+  printResult(result, { asJson: flagBool(flags, 'json') });
+}
+
+module.exports = { list, groups, schema, call, parsePairs };

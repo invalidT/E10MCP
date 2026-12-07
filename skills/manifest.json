@@ -1,0 +1,92 @@
+{
+  "generatedAt": "2026-12-01T15:30:32.061Z",
+  "catalogVersion": "10.0.2501.01",
+  "totalOperations": 406,
+  "skills": [
+    {
+      "name": "e10-attend",
+      "operations": 23,
+      "references": [
+        "api-attend.md"
+      ]
+    },
+    {
+      "name": "e10-auth",
+      "operations": 3,
+      "references": [
+        "api-auth.md"
+      ]
+    },
+    {
+      "name": "e10-crm",
+      "operations": 48,
+      "references": [
+        "api-crm.md"
+      ]
+    },
+    {
+      "name": "e10-doc",
+      "operations": 57,
+      "references": [
+        "api-doc.md"
+      ]
+    },
+    {
+      "name": "e10-form",
+      "operations": 22,
+      "references": [
+        "api-form.md"
+      ]
+    },
+    {
+      "name": "e10-meeting",
+      "operations": 23,
+      "references": [
+        "api-meeting.md"
+      ]
+    },
+    {
+      "name": "e10-message",
+      "operations": 10,
+      "references": [
+        "api-message.md"
+      ]
+    },
+    {
+      "name": "e10-org",
+      "operations": 31,
+      "references": [
+        "api-org.md"
+      ]
+    },
+    {
+      "name": "e10-project",
+      "operations": 27,
+      "references": [
+        "api-project.md"
+      ]
+    },
+    {
+      "name": "e10-shared",
+      "operations": 57,
+      "references": [
+        "api-base.md",
+        "api-bridge.md",
+        "api-ebuilder.md",
+        "api-expense.md",
+        "api-i18n.md",
+        "api-integration.md",
+        "api-misc.md",
+        "api-report.md",
+        "api-sso.md"
+      ]
+    },
+    {
+      "name": "e10-workflow",
+      "operations": 105,
+      "references": [
+        "api-workflow.md"
+      ]
+    }
+  ]
+}

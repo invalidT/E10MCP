@@ -1,0 +1,39 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "e10-mcp",
+  "version": "1.0.0",
+  "description": "Connect to Weaver e-cology E9/E10 open platform in natural language: organizations, workflows, forms, CRM, projects, attendance, documents, meetings and messages.",
+  "keywords": [
+    "skills",
+    "cli",
+    "mcp"
+  ],
+  "extensions": {
+    "ai.workbuddy": {
+      "schemaVersion": "1.0.0",
+      "display": {
+        "name": "泛微 E9/E10 开放平台智能体",
+        "name_en": "Weaver E9/E10 Open Platform Agent",
+        "description_zh": "用自然语言操作泛微 E9/E10：查组织、审流程、填表单、管客户、看考勤、传文档、约会议。内置 406 个开放平台接口、本地授权网关与 MCP 服务。",
+        "description_en": "Operate Weaver E9/E10 in natural language: organizations, workflow approvals, forms, CRM, attendance, documents, meetings. Ships 406 open-platform APIs, a local authorization gateway and an MCP server.",
+        "examples_zh": [
+          "我有哪些待办，按紧急程度排序",
+          "把本周的差旅报销流程都同意掉",
+          "查一下研发部有哪些人，以及张三的用户ID",
+          "这个月我还有几天年假",
+          "帮我在知识库「制度」目录下找报销制度文档"
+        ],
+        "examples_en": [
+          "What are my pending approvals, sorted by urgency?",
+          "Approve this week's travel expense workflows",
+          "List the R&D department members and find Zhang San's user id",
+          "How many annual leave days do I have left this month?",
+          "Find the reimbursement policy document in the knowledge base"
+        ]
+      },
+      "policy": {
+        "minWorkbuddyVersion": "4.24.0"
+      }
+    }
+  }
+}

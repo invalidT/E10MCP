@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>泛微 OA 应用授权</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #fff; --border: #e4e7ec; --text: #101828; --muted: #667085;
+    --brand: #1f6feb; --brand-dark: #1858c4; --ok: #079455; --err: #d92d20;
+    --radius: 14px; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 12px 32px rgba(16,24,40,.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: radial-gradient(1200px 600px at 15% -10%, #eaf1ff 0%, transparent 55%), var(--bg);
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px 64px;
+  }
+  .wrap { width: 100%; max-width: 620px; }
+  .head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .logo {
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(140deg, #1f6feb, #4f9dff); color: #fff; font-weight: 700;
+    box-shadow: 0 6px 16px rgba(31,111,235,.28); letter-spacing: .5px;
+  }
+  .head h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  .head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .steps { display: flex; gap: 0; padding: 14px 22px; border-bottom: 1px solid var(--border); background: #fbfcfd; }
+  .step { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); flex: 1; }
+  .step i {
+    width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
+    font-size: 11px; font-weight: 700; background: #eef2f6; color: var(--muted);
+  }
+  .step.on { color: var(--brand); font-weight: 600; }
+  .step.on i { background: var(--brand); color: #fff; }
+  .step.done i { background: #d1fadf; color: var(--ok); }
+  .body { padding: 24px 24px 26px; }
+  .sys {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 11px;
+    background: #f4f7ff; border: 1px solid #d6e4ff; color: #1a4fbf; font-size: 13px; margin-bottom: 20px;
+  }
+  .sys b { font-weight: 700; }
+  .sys .host { color: #475467; }
+  label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  label .opt { color: var(--muted); font-weight: 400; margin-left: 4px; }
+  input[type=text], input[type=password], textarea {
+    width: 100%; padding: 11px 13px; border: 1px solid #d0d5dd; border-radius: 9px; font: inherit; color: var(--text);
+    transition: border-color .15s, box-shadow .15s; background: #fff;
+  }
+  textarea { resize: vertical; line-height: 1.45; }
+  input:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(31,111,235,.14); }
+  .field { margin-bottom: 16px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 22px; flex-wrap: wrap; }
+  button {
+    appearance: none; border: 1px solid transparent; border-radius: 9px; padding: 11px 18px;
+    font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .primary { background: var(--brand); color: #fff; box-shadow: 0 4px 12px rgba(31,111,235,.24); }
+  .primary:hover { background: var(--brand-dark); }
+  .primary[disabled] { opacity: .6; cursor: progress; }
+  .ghost { background: #fff; border-color: #d0d5dd; color: #344054; }
+  .ghost:hover { border-color: #98a2b3; }
+  .link { background: none; border: 0; color: var(--brand); padding: 0; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .people { display: grid; gap: 10px; }
+  .person {
+    display: flex; gap: 12px; align-items: center; padding: 13px 14px; border: 1px solid #d0d5dd;
+    border-radius: 11px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .person:hover { border-color: #98a2b3; }
+  .person[aria-checked=true] { border-color: var(--brand); background: #f4f7ff; box-shadow: 0 0 0 3px rgba(31,111,235,.1); }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+    background: #eaf1ff; color: var(--brand); flex: none;
+  }
+  .person .meta { min-width: 0; }
+  .person .name { font-weight: 650; }
+  .person .sub { color: var(--muted); font-size: 12px; word-break: break-all; }
+  .alert { border-radius: 10px; padding: 12px 14px; font-size: 13px; margin-bottom: 16px; }
+  .alert.err { background: #fef3f2; border: 1px solid #fecdca; color: #912018; }
+  .alert.info { background: #f4f7ff; border: 1px solid #d6e4ff; color: #1a4fbf; }
+  .alert b { display: block; margin-bottom: 2px; }
+  .alert pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; font-size: 13.5px; margin-top: 4px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-all; }
+  .ok-badge {
+    width: 46px; height: 46px; border-radius: 50%; background: #ecfdf3; color: var(--ok);
+    display: grid; place-items: center; font-size: 22px; margin-bottom: 14px;
+  }
+  .foot { margin-top: 14px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .foot code { background: #eef2f6; padding: 1px 5px; border-radius: 4px; }
+  .hidden { display: none !important; }
+  @media (max-width: 560px) { body { padding: 24px 14px 40px; } .body { padding: 18px; } .step span { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="logo">OA</div>
+    <div>
+      <h1>泛微 OA 应用授权</h1>
+      <p>登录在 OA 侧完成，会话自动保存在本机；后续接口调用自动携带授权信息</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="steps" id="steps">
+      <div class="step" data-step="1"><i>1</i><span>连接系统</span></div>
+      <div class="step" data-step="2"><i>2</i><span>登录授权</span></div>
+      <div class="step" data-step="3"><i>3</i><span>选择身份</span></div>
+    </div>
+    <div class="body" id="body"></div>
+  </div>
+
+  <div class="foot">
+    <span>凭据仅写入本机 <code>~/.e10-mcp</code>，不会上传到第三方服务。</span>
+    <span>网关 v{{VERSION}}</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var BOOT = {{BOOTSTRAP}};
+  var state = {
+    profile: BOOT.profile || 'default',
+    system: BOOT.system || '',
+    baseUrl: BOOT.baseUrl || '',
+    view: BOOT.view || '',
+    identities: BOOT.identities || [],
+    session: BOOT.session || null,
+    error: BOOT.error || null,
+    authorizeUrl: BOOT.authorizeUrl || '',
+    reason: BOOT.reason || '',
+    needsAppCredentials: false,
+    missing: BOOT.missing || [],
+    autoTried: false,
+    busy: false
+  };
+
+  var body = document.getElementById('body');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function hostOf(url) {
+    try { return new URL(url).host; } catch (e) { return url || ''; }
+  }
+
+  function setSteps(n) {
+    Array.prototype.forEach.call(document.querySelectorAll('.step'), function (el) {
+      var i = Number(el.dataset.step);
+      el.className = 'step' + (i < n ? ' done' : i === n ? ' on' : '');
+    });
+  }
+
+  function alertBox(kind, title, detail) {
+    return '<div class="alert ' + kind + '"><b>' + esc(title) + '</b>' + (detail ? '<pre>' + esc(detail) + '</pre>' : '') + '</div>';
+  }
+
+  function sysBar() {
+    if (!state.baseUrl) return '';
+    var name = state.system === 'e9' ? 'E9' : state.system === 'e10' ? 'E10' : '未识别';
+    return '<div class="sys">已连接 <b>' + name + '</b> <span class="host">' + esc(hostOf(state.baseUrl)) + '</span></div>';
+  }
+
+  /* ------------------------------ 视图：连接系统 ------------------------------ */
+  function viewSetup() {
+    setSteps(1);
+    body.innerHTML =
+      (state.error ? alertBox('err', state.error.message || '出错了', state.error.hint) : '') +
+      '<div class="field"><label for="baseUrl">OA 系统地址</label>' +
+      '<input id="baseUrl" type="text" placeholder="oa.example.com" value="' + esc(state.baseUrl) + '" />' +
+      '<div class="hint">只需填域名，协议可省略。自动识别 E9 / E10，登录与授权都在 OA 自己的页面完成。</div></div>' +
+      '<div class="row"><button class="primary" id="go">登录</button></div>';
+
+    document.getElementById('go').onclick = function () {
+      var baseUrl = document.getElementById('baseUrl').value.trim();
+      if (!baseUrl) { state.error = { message: '请填写 OA 系统地址' }; return render(); }
+      state.baseUrl = baseUrl; state.error = null;
+      // 环境名交给网关按域名派生，多个站点互不覆盖
+      state.profile = '';
+      prepare();
+    };
+    document.getElementById('baseUrl').onkeydown = function (e) { if (e.key === 'Enter') document.getElementById('go').click(); };
+    document.getElementById('baseUrl').focus();
+  }
+
+  /* ------------------------------ 视图：补录应用凭据 ------------------------------ */
+  function viewCredentials() {
+    setSteps(2);
+    var isE9 = state.system === 'e9';
+    var fields = isE9
+      ? '<div class="field"><label for="appid">应用 appid</label>' +
+        '<input id="appid" type="text" placeholder="OA 后台创建应用后获得" /></div>' +
+        '<div class="field"><label for="spk">应用公钥 spk</label>' +
+        '<textarea id="spk" rows="4" placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----"></textarea></div>'
+      : '<div class="field"><label for="appKey">app_key</label><input id="appKey" type="text" placeholder="应用 app_key" /></div>' +
+        '<div class="field"><label for="appSecret">app_secret</label><input id="appSecret" type="password" placeholder="应用 app_secret" /></div>' +
+        '<div class="field"><label for="corpid">corpid</label><input id="corpid" type="text" placeholder="企业 corpid" /></div>';
+
+    body.innerHTML =
+      sysBar() +
+      (state.error ? alertBox('err', state.error.message || '保存失败', state.error.hint) : '') +
+      (state.reason ? alertBox('info', '还差一步：登记应用凭据', state.reason) : '') +
+      fields +
+      '<div class="row"><button class="primary" id="save">保存并继续</button></div>' +
+      '<div class="hint">应用凭据由 OA 管理员在「开放平台 → 应用管理」中创建，只写入本机 <code>~/.e10-mcp</code>，不会外传；普通用户无需填写。</div>';
+
+    document.getElementById('save').onclick = function () {
+      var payload = { profile: state.profile };
+      Array.prototype.forEach.call(['appKey', 'appSecret', 'corpid', 'appid', 'spk'], function (k) {
+        var el = document.getElementById(k);
+        if (el && el.value.trim()) payload[k] = el.value.trim();
+      });
+      if (Object.keys(payload).length <= 1) { state.error = { message: '请至少填写一项' }; return render(); }
+      state.busy = true; state.error = null; render();
+      post('/api/login/profile', payload)
+        .then(function () { state.busy = false; state.needsAppCredentials = false; prepare(true); })
+        .catch(function (e) { state.busy = false; state.error = e; render(); });
+    };
+  }
+
+  /* ------------------------------ 视图：E10 授权页 ------------------------------ */
+  function viewBrowser() {
+    setSteps(2);
+    body.innerHTML =
+      sysBar() +
+      (state.error ? alertBox('err', state.error.message || '授权失败', state.error.hint) : '') +
+      (state.reason ? alertBox('info', '当前环境未启用账号登录页时可按提示回退', state.reason) : '') +
+      '<p style="margin:0 0 6px">点击下方按钮后会在 OA 系统页面中完成登录与授权，授权成功后自动回到本页。</p>' +
+      '<div class="row">' +
+      '  <button class="primary" id="auth">前往 OA 授权页登录</button>' +
+      '  <button class="link" id="toAccount">改用账号密码登录</button>' +
+      '</div>' +
+      '<div class="hint">授权页由 ' + esc(hostOf(state.baseUrl)) + ' 提供，账号密码只在 OA 侧输入。</div>';
+
+    document.getElementById('auth').onclick = function () {
+      if (state.authorizeUrl) { window.location.href = state.authorizeUrl; return; }
+      prepare(true);
+    };
+    document.getElementById('toAccount').onclick = function () {
+      state.view = 'account'; render();
+    };
+  }
+
+  /* ------------------------------ 视图：账号登录 ------------------------------ */
+  function viewAccount() {
+    setSteps(2);
+    var isE9 = state.system === 'e9';
+    body.innerHTML =
+      sysBar() +
+      (state.error ? alertBox('err', state.error.message || '登录失败', state.error.hint) : '') +
+      (state.reason ? alertBox('info', state.needsAppCredentials ? '需要管理员先完成应用配置' : '提示', state.reason) : '') +
+      '<div class="field"><label for="account">' + (isE9 ? 'OA 登录账号' : 'OA 账号') + '</label>' +
+      '<input id="account" type="text" autocomplete="username" placeholder="' + (isE9 ? '如 zhangsan' : '账号 / 手机号 / 邮箱') + '" /></div>' +
+      '<div class="field"><label for="password">密码</label>' +
+      '<input id="password" type="password" autocomplete="current-password" placeholder="OA 登录密码" /></div>' +
+      '<div class="row"><button class="primary" id="login">登录</button>' +
+      (isE9 ? '' : '<button class="link" id="toBrowser">改用 OA 授权页登录</button>') + '</div>' +
+      '<div class="hint">' + (isE9
+        ? '由本网关代为调用 E9 登录校验接口，仅在本机保存会话'
+        : '账号密码仅用于向 OA 校验身份，不会保存明文密码') + '</div>';
+
+    var pwd = document.getElementById('password');
+    document.getElementById('login').onclick = submitAccount;
+    pwd.onkeydown = function (e) { if (e.key === 'Enter') submitAccount(); };
+    document.getElementById('account').focus();
+    var tb = document.getElementById('toBrowser');
+    if (tb) tb.onclick = function () { state.view = 'browser'; render(); };
+  }
+
+  function submitAccount() {
+    var account = document.getElementById('account').value.trim();
+    var password = document.getElementById('password').value;
+    if (!account || !password) { state.error = { message: '请填写账号与密码' }; return render(); }
+    state.busy = true;
+    state.error = null;
+    render();
+    post('/api/login/account', { profile: state.profile, baseUrl: state.baseUrl, system: state.system, account: account, password: password })
+      .then(function (data) {
+        state.busy = false;
+        state.system = data.system || state.system;
+        state.identities = data.identities || [];
+        state.session = data.session || null;
+        state.view = state.identities.length > 1 ? 'identity' : 'done';
+        render();
+      })
+      .catch(function (e) {
+        state.busy = false;
+        state.error = e;
+        render();
+      });
+  }
+
+  /* ------------------------------ 视图：身份选择 ------------------------------ */
+  function viewIdentity() {
+    setSteps(3);
+    var html = sysBar() + (state.error ? alertBox('err', state.error.message, state.error.hint) : '') +
+      '<p style="margin:0 0 4px"><b>该账号关联多个身份，请选择本次要使用的人员</b></p>' +
+      '<div class="hint" style="margin:0 0 14px">选择后会被记住，后续调用自动使用；也可在命令行用 <code>e10 auth identity use</code> 切换。</div>' +
+      '<div class="people" id="people">';
+    state.identities.forEach(function (p, i) {
+      var bits = [];
+      if (p.dept) bits.push(p.dept);
+      if (p.jobNum) bits.push('工号 ' + p.jobNum);
+      if (p.account) bits.push('账号 ' + p.account);
+      bits.push('userid ' + p.userId);
+      html += '<div class="person" role="radio" tabindex="0" aria-checked="' + (i === 0 ? 'true' : 'false') + '" data-i="' + i + '">' +
+        '<div class="avatar">' + esc((p.name || '?').slice(0, 1)) + '</div>' +
+        '<div class="meta"><div class="name">' + esc(p.name || ('身份 ' + (i + 1))) + '</div>' +
+        '<div class="sub">' + esc(bits.join(' · ')) + '</div></div></div>';
+    });
+    html += '</div><div class="row"><button class="primary" id="use">使用该身份</button></div>';
+    body.innerHTML = html;
+
+    var chosen = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.person'), function (el) {
+      el.onclick = function () {
+        chosen = Number(el.dataset.i);
+        Array.prototype.forEach.call(document.querySelectorAll('.person'), function (x) {
+          x.setAttribute('aria-checked', String(x === el));
+        });
+      };
+      el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+    });
+    document.getElementById('use').onclick = function () {
+      var person = state.identities[chosen];
+      if (!person) return;
+      post('/api/login/identity', { profile: state.profile, userId: person.userId })
+        .then(function (data) {
+          state.session = data.session || state.session;
+          state.view = 'done';
+          render();
+        })
+        .catch(function (e) { state.error = e; render(); });
+    };
+  }
+
+  /* ------------------------------ 视图：完成 ------------------------------ */
+  function viewDone() {
+    setSteps(4);
+    var s = state.session || {};
+    var active = s.activeName ? s.activeName + '（userid ' + s.activeUserId + '）' : (s.activeUserId || '已选择');
+    body.innerHTML =
+      '<div class="ok-badge">✓</div>' +
+      '<h2 style="margin:0 0 10px;font-size:16px">授权完成，会话已保存</h2>' +
+      '<dl class="kv">' +
+      '  <dt>系统</dt><dd>' + esc((state.system || s.system || '').toUpperCase()) + ' · ' + esc(hostOf(state.baseUrl)) + '</dd>' +
+      '  <dt>登录账号</dt><dd>' + esc(s.account || '-') + '</dd>' +
+      '  <dt>当前身份</dt><dd>' + esc(active) + '</dd>' +
+      '  <dt>有效期至</dt><dd>' + esc(s.expiresAt ? new Date(s.expiresAt).toLocaleString('zh-CN') : '-') + '</dd>' +
+      '</dl>' +
+      '<div class="row"><button class="primary" id="close">关闭页面</button></div>' +
+      '<div class="hint">回到终端即可直接调用接口，例如 <code>e10 workflow todo</code>；对话中的智能体也会自动使用该身份。</div>';
+
+    document.getElementById('close').onclick = function () {
+      window.close();
+      setTimeout(function () {
+        document.getElementById('body').innerHTML += '<div class="hint" style="margin-top:12px">浏览器未允许自动关闭，请手动关闭本标签页。</div>';
+      }, 100);
+    };
+  }
+
+  /* ------------------------------ 渲染与请求 ------------------------------ */
+  function render() {
+    if (!state.view) state.view = state.baseUrl ? 'browser' : 'setup';
+    if (state.busy) {
+      body.innerHTML = '<div class="alert info"><b>正在处理…</b>正在与 OA 系统通信，请稍候</div>';
+      return;
+    }
+    if (state.view === 'setup') return viewSetup();
+    if (state.view === 'credentials') return viewCredentials();
+    if (state.view === 'browser') return viewBrowser();
+    if (state.view === 'account') return viewAccount();
+    if (state.view === 'identity') return viewIdentity();
+    if (state.view === 'done') return viewDone();
+    return viewSetup();
+  }
+
+  function post(path, payload) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok || data.ok === false) {
+          var err = data.error || {};
+          throw { message: err.message || ('请求失败（HTTP ' + res.status + '）'), hint: [err.subtype, err.hint].filter(Boolean).join(' · ') };
+        }
+        return data;
+      });
+    }).catch(function (e) {
+      if (e && e.message) throw e;
+      throw { message: '无法连接本地授权网关', hint: String(e) };
+    });
+  }
+
+  function prepare(force) {
+    state.busy = true; state.error = null; render();
+    post('/api/login/prepare', { profile: state.profile, baseUrl: state.baseUrl, system: state.system, force: !!force })
+      .then(function (data) {
+        state.busy = false;
+        state.system = data.system;
+        state.profile = data.profile || state.profile;
+        state.baseUrl = data.baseUrl || state.baseUrl;
+        state.authorizeUrl = data.authorizeUrl || '';
+        state.reason = data.reason || '';
+        state.needsAppCredentials = !!data.needsAppCredentials;
+        state.missing = data.missing || [];
+        state.view = data.mode === 'browser' ? 'browser' : data.mode === 'credentials' ? 'credentials' : 'account';
+        if (data.mode === 'browser' && data.autoRedirect) {
+          window.location.href = data.authorizeUrl;
+          return;
+        }
+        render();
+      })
+      .catch(function (e) { state.busy = false; state.error = e; state.view = state.baseUrl ? 'browser' : 'setup'; render(); });
+  }
+
+  render();
+
+  // 已知系统地址时直接探测并跳转 OA 授权页，不再让用户点第二次
+  if (state.view === 'browser' && state.baseUrl && !state.authorizeUrl && !state.autoTried) {
+    state.autoTried = true;
+    prepare();
+  }
+})();
+</script>
+</body>
+</html>

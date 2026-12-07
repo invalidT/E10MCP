@@ -1,0 +1,43 @@
+{
+  "name": "e10-mcp",
+  "version": "1.0.0",
+  "description": "泛微 E9 / E10 开放平台智能体套件：CLI + Skills + 授权认证网关 + MCP Server",
+  "keywords": [
+    "weaver",
+    "e-cology",
+    "e10",
+    "e9",
+    "openapi",
+    "mcp",
+    "cli",
+    "skills"
+  ],
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "bin": {
+    "e10": "bin/e10.js",
+    "e10-mcp": "bin/e10-mcp.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "catalog": "node tools/build-catalog.mjs",
+    "skills": "node tools/build-skills.mjs",
+    "test": "node test/smoke.mjs",
+    "auth": "node bin/e10.js auth serve"
+  },
+  "files": [
+    "bin",
+    "src",
+    "catalog",
+    "skills",
+    "docs",
+    "ai.workbuddy",
+    ".codebuddy-plugin",
+    "README.md"
+  ],
+  "dependencies": {},
+  "devDependencies": {}
+}
