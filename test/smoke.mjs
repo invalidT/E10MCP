@@ -84,6 +84,42 @@ await step('config init 写入 profile', async () => {
   assert.equal(saved.profiles.default.authMode, 'oauth2');
 });
 
+/* ------------------------------ 写操作两段式确认 ------------------------------ */
+await step('写操作直接 api call 被拒绝（confirmation_required）', async () => {
+  const res = await cli(['api', 'call', 'workflow.approve', '--param', 'requestId=123', '--json']);
+  assert.notEqual(res.code, 0);
+  assert.match(res.stderr, /confirmation_required/);
+});
+
+let confirmToken;
+await step('api prepare 生成 preview 与 continuation（不发请求）', async () => {
+  const res = await cli(['api', 'prepare', 'workflow.approve', '--param', 'requestId=123', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = parseJson(res);
+  assert.equal(data.ok, true);
+  assert.equal(data.operation.id, 'workflow.approve');
+  assert.equal(data.preview.write, true);
+  assert.match(data.continuation, /^.+\..+$/);
+  assert.equal(data.workflow.state, 'AWAITING_CONFIRMATION');
+  const previewText = JSON.stringify(data.preview);
+  assert.doesNotMatch(previewText, /accessToken|app_secret|appSecret/);
+  confirmToken = data.continuation;
+});
+
+await step('api apply 无 --yes 被拒绝', async () => {
+  const res = await cli(['api', 'apply', 'workflow.approve', '--param', 'requestId=123',
+    '--continuation', confirmToken, '--json']);
+  assert.notEqual(res.code, 0);
+  assert.match(res.stderr, /confirmation_required/);
+});
+
+await step('api apply 入参被篡改时 continuation 校验失败', async () => {
+  const res = await cli(['api', 'apply', 'workflow.approve', '--param', 'requestId=999',
+    '--continuation', confirmToken, '--yes', '--json']);
+  assert.notEqual(res.code, 0);
+  assert.match(res.stderr, /continuation_mismatch/);
+});
+
 /* ------------------------------ E10 认证 ------------------------------ */
 let firstToken;
 await step('auth token 走 code → access_token 全流程', async () => {

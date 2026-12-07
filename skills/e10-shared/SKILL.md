@@ -114,12 +114,34 @@ e10 auth status        # 是否已登录、令牌是否过期
 - 表单/业务数据：`form.v2.create|update|delete`、`crm.v2.create|update|delete`、`mainline.v2.delete`、`api/task/v3/*`
 - 任何 `e10 api call` 指向 `POST`/`DELETE` 且语义为提交、审批、删除、转办、委托的接口
 
+### 强制两段式：prepare → apply
+
+写操作由 CLI 机制强制，不靠文字约定。智能体必须按下面流程：
+
+```bash
+# 1) 预览（不发送真实请求）
+e10 api prepare <operation> <入参> --json
+# 返回 preview（目标对象、变更内容、脱敏请求）+ continuation + 有效期
+
+# 2) 把 preview 复述给用户，等待明确确认
+
+# 3) 确认后执行
+e10 api apply <operation> <同样的入参> \
+  --continuation <prepare返回的continuation> --yes --json
+```
+
+- `continuation` 由 CLI 用 HMAC 签名，绑定接口、入参指纹、baseUrl、profile、userId，有效期 5 分钟；
+  **入参或上下文变化会被拒绝**，不得修改 / 解码 / 复用 / 手工构造。
+- 直接 `e10 api call <写接口>` 会被拒绝（`confirmation_required`）；
+  紧急绕过需显式 `--allow-direct-write`，仅限用户明确要求且你已说明风险。
+- 快捷命令（如 `workflow approve`）保留给熟练用户；智能体优先用 prepare → apply。
+
 执行后：
 
 1. 只做**一次**只读回查确认（例如 `workflow detail`），不反复调用写接口。
 2. 返回 `write_uncertain` / 超时 / 网络中断时**禁止重试写入**，改为只读核对并如实告知用户当前状态。
 3. 批量操作先用只读接口算出条数，向用户报「范围 + 条数」，确认后再执行。
-4. 不得在用户确认前自行补 `confirm=true` 或等价参数；不得把失败的写操作静默重跑。
+4. 不得在用户确认前自行补 `--yes`；不得把失败的写操作静默重跑。
 
 ## 八、文件与敏感数据
 

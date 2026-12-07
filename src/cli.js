@@ -55,6 +55,8 @@ const HELP = `
   api groups             查看接口分组统计
   api schema <id>        查看接口参数
   api call <id>          调用接口（--input-json / --input 文件 / --param k=v / --as 身份）
+  api prepare <id>       写操作预览：生成 preview 与 continuation，不发送请求
+  api apply <id>         写操作确认执行：--continuation <token> --yes
 
 身份提示
   需要操作人的接口会使用会话里的当前身份；一个账号关联多个身份时，
@@ -159,6 +161,8 @@ async function dispatch(argv) {
         describe: () => apiCmd.schema(positional.slice(2), flags),
         call: () => apiCmd.call(positional.slice(2), flags),
         run: () => apiCmd.call(positional.slice(2), flags),
+        prepare: () => apiCmd.prepare(positional.slice(2), flags),
+        apply: () => apiCmd.apply(positional.slice(2), flags),
       }[sub];
       if (!fn) throw new E10Error('usage', 'unknown_subcommand', `未知子命令：api ${sub}`);
       return fn();

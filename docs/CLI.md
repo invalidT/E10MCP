@@ -86,7 +86,9 @@ e10 --is-connector true auth login --agent_type workbuddy
 | `e10 api list [--group <分组>] [--search <关键词>] [--limit 80] [--json]` | 检索 operation |
 | `e10 api groups` | 分组统计 |
 | `e10 api schema <id> [--json]` | 查看方法、路径、参数表、备注 |
-| `e10 api call <id> [--input-json '<json>'] [--input <file>] [--param k=v] [--query k=v] [--as 身份] [--auth-in query\|header] [--dry-run] [--output <file>] [--file field=@path] [--json]` | 调用接口 |
+| `e10 api call <id> [--input-json '<json>'] [--input <file>] [--param k=v] [--query k=v] [--as 身份] [--auth-in query\|header] [--dry-run] [--output <file>] [--file field=@path] [--json]` | 调用接口（写接口需走 prepare → apply） |
+| `e10 api prepare <id> <入参> [--ttl 300] [--json]` | 写操作预览：返回 preview + continuation，不发送请求 |
+| `e10 api apply <id> <入参> --continuation <token> --yes [--json]` | 写操作确认执行：校验 continuation 后发送 |
 
 `api call` 细节：
 
@@ -98,6 +100,17 @@ e10 --is-connector true auth login --agent_type workbuddy
 - `--output` 把 `data` 落盘。
 
 接口定位支持四种写法：`id`（`workflow.todo`）、路径（`/api/workflow/...`）、中文标题（`待办流程列表`）、模糊关键词（歧义时会列出候选）。
+
+`api prepare` / `api apply` 细节：
+
+- 写操作（按 id / 标题里的动作词判定，不按 HTTP 方法）必须走两段式：
+  `prepare` 生成 preview 与 continuation → 用户确认 → `apply` 带 continuation 和 `--yes` 执行。
+- `continuation` 是 HMAC 签名串，绑定接口、入参指纹、baseUrl、profile、userId，默认 5 分钟有效（`--ttl` 可改）；
+  入参或上下文变化会报 `continuation_mismatch` 并拒绝执行。
+- `prepare` 内部走 dry-run，返回脱敏后的请求预览；**不发真实请求**。
+- 签名密钥保存在本机 `~/.e10-mcp/.confirm.key`（0600），重启后仍可校验。
+- 直接 `api call` 写接口报 `confirmation_required`（退出码 2）；
+  明确需要绕过时加 `--allow-direct-write`，仅限用户要求且已知风险。
 
 ## 4. 业务快捷命令
 
