@@ -6,12 +6,13 @@ metadata:
   ai.workbuddy.display_name_en: Weaver Messaging Assistant
   ai.workbuddy.description_zh: 发送与查询 E9/E10 消息：应用消息、标记/删除、待办提醒、公告、内部邮件。
   ai.workbuddy.description_en: Send and query messages in E9/E10: app messages, mark/delete, todo reminders, announcements and internal mail.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 2.0.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared", "e10-org"]'
+  ai.workbuddy.cliHelp: e10 commands
 ---
-**开始前先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。发消息属于**对外可见**的写操作，必须确认接收人与内容。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。认证、连接器判据、CLI 独占凭证、输出契约、高风险写确认、安全红线以该文件为准。未登录时走 `e10-connect` 默认授权入口。`--is-connector` 本任务内只判定一次。发消息属于**对外可见**的写操作，必须确认接收人与内容。
 
 # 泛微消息通知助手
 
@@ -20,6 +21,11 @@ metadata:
 - 「发个消息提醒张三审批」「把这个流程推送给他」
 - 「有哪些公告」「我的关注列表」「待办接口」
 - 「发一封内部邮件」
+
+## 任务入口
+
+1. 第一轮并行发起：Read `e10-shared`（若未读）、`e10 memory get --json`（新一轮对话才需要）、读本域 reference。
+2. 发消息/邮件属于对外可见写操作：先复述接收人与内容 → 用户确认 → `e10 api prepare` → `apply` → 一次只读回查。
 
 ## 接口一览
 

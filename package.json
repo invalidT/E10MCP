@@ -1,16 +1,16 @@
 {
   "name": "e10-mcp",
-  "version": "1.0.0",
-  "description": "泛微 E9 / E10 开放平台智能体套件：CLI + Skills + 授权认证网关 + MCP Server",
+  "version": "2.0.0",
+  "description": "私有化泛微 E10 开放平台连接器：CLI + Skills + 授权网关 + MCP Server，一键连接不索要应用凭据",
   "keywords": [
     "weaver",
     "e-cology",
     "e10",
-    "e9",
     "openapi",
     "mcp",
     "cli",
-    "skills"
+    "skills",
+    "connector"
   ],
   "license": "MIT",
   "type": "commonjs",

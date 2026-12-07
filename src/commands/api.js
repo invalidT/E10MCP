@@ -13,6 +13,7 @@ const { out, json, table, printResult } = require('../output');
 const { flagStr, flagBool, flagInt } = require('../args');
 const { OpenApiClient } = require('../client');
 const confirm = require('./confirm');
+const renderer = require('../render');
 
 function setDeep(target, dottedKey, value) {
   const parts = dottedKey.split('.');
@@ -258,7 +259,34 @@ async function apply(positional, flags) {
     authIn: ctx.authIn,
     extraQuery: ctx.extraQuery,
   });
-  printResult({ ...result, confirmed: true }, { asJson: flagBool(flags, 'json') });
+  emitResult(result, flags, { extra: { confirmed: true } });
+}
+
+/**
+ * 统一输出：附加 renderMarkdown；大结果落盘返回 refId + 摘要。
+ */
+function emitResult(result, flags, { extra = {} } = {}) {
+  const rendered = renderer.render(result.operation?.id, result.data);
+  const enriched = { ...result, ...extra };
+  if (rendered) enriched.renderMarkdown = rendered;
+
+  // 大结果（--max-bytes）落盘，返回 refId 与摘要，避免长 JSON 进入上下文
+  const maxBytes = flagInt(flags, 'max-bytes', 0);
+  if (maxBytes > 0 && result.data) {
+    const raw = JSON.stringify(result.data);
+    if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
+      const dir = path.join(require('node:os').homedir(), '.e10-mcp', 'results');
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const refId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const file = path.join(dir, `${refId}.json`);
+      fs.writeFileSync(file, raw, { mode: 0o600 });
+      enriched.data = { refId, savedTo: file, size: Buffer.byteLength(raw, 'utf8') };
+      enriched.renderMarkdown = rendered
+        ? `${rendered}\n\n（完整结果已保存，refId：${refId}）`
+        : `结果较大已保存，refId：${refId}，路径：${file}`;
+    }
+  }
+  printResult(enriched, { asJson: flagBool(flags, 'json') });
 }
 
 async function call(positional, flags) {
@@ -312,7 +340,7 @@ async function call(positional, flags) {
     return;
   }
 
-  printResult(result, { asJson: flagBool(flags, 'json') });
+  emitResult(result, flags);
 }
 
 module.exports = { list, groups, schema, call, prepare, apply, parsePairs };

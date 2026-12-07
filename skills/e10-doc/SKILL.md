@@ -6,12 +6,13 @@ metadata:
   ai.workbuddy.display_name_en: Weaver Document Assistant
   ai.workbuddy.description_zh: 浏览与操作 E9/E10 知识文档：目录、文档详情与属性、上传下载、附件、版本日志、共享。
   ai.workbuddy.description_en: Browse and operate documents in E9/E10: folders, document details and properties, upload/download, attachments, versions and sharing.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 2.0.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared"]'
+  ai.workbuddy.cliHelp: e10 commands
 ---
-**开始前先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。文件上传/下载属于敏感数据处理，执行前必须取得用户同意。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。认证、连接器判据、CLI 独占凭证、输出契约、高风险写确认、安全红线以该文件为准。未登录时走 `e10-connect` 默认授权入口。`--is-connector` 本任务内只判定一次。文件上传/下载属于敏感数据处理，执行前必须取得用户同意。
 
 # 泛微文档助手
 
@@ -20,6 +21,11 @@ metadata:
 - 「知识库里有哪些文档」「这个文件夹下有什么」
 - 「把这份文件传到 OA」「下载这个附件」
 - 「这份文档谁改过」「文档什么属性」
+
+## 任务入口
+
+1. 第一轮并行发起：Read `e10-shared`（若未读）、`e10 memory get --json`（新一轮对话才需要）、读本域 reference。
+2. 上传/下载前必须先向用户说明「文件内容可能进入 OA 或模型上下文」并等确认；写操作走 `e10 api prepare` → `apply`。
 
 ## 命令与接口
 

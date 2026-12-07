@@ -6,12 +6,13 @@ metadata:
   ai.workbuddy.display_name_en: Weaver Project & Task Assistant
   ai.workbuddy.description_zh: 管理 E9/E10 项目与任务：项目列表与详情、计划任务、任务增改、状态流转、工时填报。
   ai.workbuddy.description_en: Manage projects and tasks in E9/E10: project lists and details, planned tasks, task CRUD, status transitions and work-hour reporting.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 2.0.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared"]'
+  ai.workbuddy.cliHelp: e10 commands
 ---
-**开始前先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。认证、连接器判据、CLI 独占凭证、输出契约、高风险写确认、安全红线以该文件为准。未登录时走 `e10-connect` 默认授权入口。`--is-connector` 本任务内只判定一次。
 
 # 泛微项目任务助手
 
@@ -20,6 +21,11 @@ metadata:
 - 「我参与哪些项目」「这个项目有哪些任务」「任务完成到哪一步了」
 - 「建一个任务派给张三」「把这个任务标记完成」
 - 「我这个月填了多少工时」
+
+## 任务入口
+
+1. 第一轮并行发起：Read `e10-shared`（若未读）、`e10 memory get --json`（新一轮对话才需要）、读本域 reference。
+2. 写操作一律 `e10 api prepare <id> <入参> --json` → 用户确认 → `e10 api apply <id> <同样入参> --continuation <token> --yes --json` → 一次只读回查。
 
 ## 项目
 

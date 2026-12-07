@@ -11,6 +11,7 @@ const { E10Error } = require('../errors');
 const catalog = require('../catalog');
 const store = require('../config');
 const { out, json, printResult } = require('../output');
+const renderer = require('../render');
 const { flagStr, flagBool, flagInt } = require('../args');
 const { parsePairs } = require('./api');
 const { OpenApiClient } = require('../client');
@@ -324,7 +325,8 @@ async function run(name, positional, flags) {
   }
 
   const result = await client.call(op, input, { authIn: flagStr(flags, 'auth-in', 'query') });
-  printResult(result, { asJson: flagBool(flags, 'json') });
+  const rendered = renderer.render(op.id, result.data);
+  printResult(rendered ? { ...result, renderMarkdown: rendered } : result, { asJson: flagBool(flags, 'json') });
   return undefined;
 }
 

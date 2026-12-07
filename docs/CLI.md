@@ -145,7 +145,24 @@ e10 --is-connector true auth login --agent_type workbuddy
 
 所有快捷命令都支持 `--param` 追加参数、`--json` 输出完整信封、`--profile` 指定环境。
 
-## 5. 其它
+## 5. 业务语义记忆 `e10 memory`
+
+按 profile 隔离，存业务别名、字段含义等语义，**不存任何凭据**。文件在 `~/.e10-mcp/memory/<profile>.json`（0600）。
+
+| 命令 | 说明 |
+| --- | --- |
+| `e10 memory get [--json]` | 读当前记忆：OA 版本、身份、业务别名、字段语义 |
+| `e10 memory set <key> <value> --kind alias\|field\|version\|note [--json]` | 手工写一条记忆 |
+| `e10 memory extract --msg-list '<json>' [--json]` | 从对话消息列表抽取语义事实并保存 |
+
+`extract` 用本地规则识别三种高置信模式：
+- 业务别名「X」= 工作流「Y」，workflowId=123
+- 字段 `xxx` 的含义是 `yyy`
+- 选项字段 `xxx` 的选项值 `yyy` 表示 `zzz`
+
+业务 skill 在新一轮对话开始时 `memory get`，任务结束若有新语义则 `memory extract`，实现"越用越懂客户 OA"。
+
+## 6. 其它
 
 | 命令 | 说明 |
 | --- | --- |
@@ -153,7 +170,7 @@ e10 --is-connector true auth login --agent_type workbuddy
 | `e10 mcp` | 以 MCP Server（stdio）运行 |
 | `e10 help` / `e10 --version` | 帮助 / 版本（含接口目录版本与数量） |
 
-## 6. 退出码
+## 7. 退出码
 
 | 码 | type | 含义 |
 | --- | --- | --- |
@@ -165,7 +182,7 @@ e10 --is-connector true auth login --agent_type workbuddy
 | 5 | api | 开放平台返回 errcode≠0 |
 | 6 | network | 连接/超时/证书 |
 
-## 7. 环境变量
+## 8. 环境变量
 
 | 变量 | 作用 |
 | --- | --- |

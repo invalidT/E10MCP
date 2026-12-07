@@ -209,6 +209,41 @@ await step('E9 业务调用携带 token/userid 头', async () => {
   assert.equal(call.headers.userid, '1001');
 });
 
+/* ------------------------------ 记忆与渲染 ------------------------------ */
+await step('memory extract 抽取别名与字段语义并持久化', async () => {
+  const msgList = [
+    { msgRole: 'user', msgValue: '业务别名「问题流程」=工作流「E10客户问题支持解决流程」，workflowId=1003655203465764898。字段workcode的含义是工号' },
+    { msgRole: 'assistant', msgValue: '已确认' },
+  ];
+  const res = await cli(['memory', 'extract', '--msg-list', JSON.stringify(msgList), '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = parseJson(res);
+  assert.equal(data.saved, true);
+  assert.ok(data.facts.some((f) => f.kind === 'alias' && f.value.id === '1003655203465764898'));
+  assert.ok(data.facts.some((f) => f.kind === 'field' && f.key === 'workcode'));
+
+  const got = await cli(['memory', 'get', '--json']);
+  const mem = parseJson(got);
+  assert.equal(mem.aliases['问题流程'].name, 'E10客户问题支持解决流程');
+  assert.equal(mem.fields.workcode.meaning, '工号');
+});
+
+await step('memory 数据文件不含凭据', async () => {
+  const files = fs.readdirSync(path.join(HOME, 'memory')).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length > 0);
+  const text = fs.readFileSync(path.join(HOME, 'memory', files[0]), 'utf8');
+  assert.doesNotMatch(text, /accessToken|appSecret|ETEAMSID|Cookie/);
+});
+
+await step('列表接口返回 renderMarkdown 话术', async () => {
+  const res = await cli(['workflow', 'todo', '--size', '2', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = parseJson(res);
+  assert.ok(data.renderMarkdown, '应带渲染文本');
+  assert.match(data.renderMarkdown, /共 2 条/);
+  assert.match(data.renderMarkdown, /\| 标题 \|/);
+});
+
 /* ------------------------------ 授权网关 ------------------------------ */
 const gatewayPort = 17690 + Math.floor(Math.random() * 40);
 let gatewayProc;

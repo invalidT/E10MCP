@@ -6,12 +6,13 @@ metadata:
   ai.workbuddy.display_name_en: Weaver Meeting & Calendar Assistant
   ai.workbuddy.description_zh: 管理与查询 E9/E10 会议和日程：会议室占用、建会改会取消、冲突检测、日程增删改查。
   ai.workbuddy.description_en: Manage and query meetings and calendars in E9/E10: room availability, create/change/cancel meetings, conflict checks and calendar CRUD.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 2.0.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared", "e10-org"]'
+  ai.workbuddy.cliHelp: e10 commands
 ---
-**开始前先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。认证、连接器判据、CLI 独占凭证、输出契约、高风险写确认、安全红线以该文件为准。未登录时走 `e10-connect` 默认授权入口。`--is-connector` 本任务内只判定一次。
 
 # 泛微会议日程助手
 
@@ -20,6 +21,11 @@ metadata:
 - 「明天下午 3 点约个会，看哪个会议室有空」
 - 「这周的会议列表」「取消我明天的会」
 - 「把我的日程拉出来」「新建一个日程提醒」
+
+## 任务入口
+
+1. 第一轮并行发起：Read `e10-shared`（若未读）、`e10 memory get --json`（新一轮对话才需要）、读本域 reference。
+2. 建会/改会/建日程属于写操作：`e10 api prepare <id> <入参> --json` → 用户确认 → `e10 api apply ... --continuation <token> --yes --json` → 一次只读回查。
 
 ## 会议室
 

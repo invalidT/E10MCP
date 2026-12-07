@@ -50,25 +50,32 @@ cd <项目目录>
 
 # 1) 安装 CLI（离线可用，无第三方依赖）
 npm link                      # 或：npm install -g .
-e10 --version                 # → e10-mcp 1.0.0（接口目录 10.0.2501.01，406 个接口）
+e10 --version                 # → e10-mcp 2.0.0（接口目录 10.0.2501.01，406 个接口）
 
-# 2) 登录：只给域名，自动打开对应系统的授权页
+# 2) 一键连接：只给地址，浏览器里输账号密码
+#    凭据由 skill 从登录后的页面自动获取，无需 corpid / app_key / app_secret
 e10 --base-url oa.example.com auth login
 
 # 3) 验证
 e10 auth status --check
 
-# 4) 开始使用
+# 4) 只读查询
 e10 workflow todo --size 10
 e10 org search-user --name 张三
 e10 api call workflow.detail --param requestId=847719101440745472
+
+# 5) 写操作：两段式确认（不直接 api call）
+e10 api prepare workflow.approve --param requestId=123 --json
+e10 api apply workflow.approve --param requestId=123 \
+  --continuation <上一步返回的token> --yes --json
 ```
 
 不想装全局命令时，可用 `node bin/e10.js ...` 等价调用。
 
-`--base-url` 是唯一的必填项：协议省略会自动补 `https://`，系统类型（E9/E10）自动识别，
-登录页面就是 OA 自己的登录/授权页。会话（令牌 + 身份）写入 `~/.e10-mcp`，
-之后终端里的 CLI、对话里的智能体、MCP 客户端都复用同一份会话。
+`--base-url` 是唯一的必填项：协议省略会自动补 `https://`。
+**产品面向私有化 E10，一键连接细节见 `skills/e10-connect/SKILL.md`**。
+会话（令牌 + 身份）写入 `~/.e10-mcp`，之后终端、智能体、MCP 客户端复用同一份会话。
+业务语义记忆在 `~/.e10-mcp/memory/`（按 profile 隔离，不含凭据）。
 
 ### 在 WorkBuddy 里点「连接」
 

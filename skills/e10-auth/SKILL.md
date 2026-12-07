@@ -6,12 +6,13 @@ metadata:
   ai.workbuddy.display_name_en: Weaver OA Authorization Assistant
   ai.workbuddy.description_zh: 管理 E9/E10 授权：应用授权登录（OAuth 授权页 / 账号登录）、多身份选择、OAuth2 换令牌、E9 RSA 签名、令牌刷新与授权排障。
   ai.workbuddy.description_en: Manage E9/E10 authorization: browser consent page, OAuth2 code exchange, E9 RSA signing, token refresh, multi-environment profiles and troubleshooting.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 2.0.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared"]'
+  ai.workbuddy.cliHelp: e10 auth --help
 ---
-**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**，其中的安装检查、输出契约与安全红线对本技能同样生效。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。认证、连接器判据、CLI 独占凭证、输出契约、高风险写确认、安全红线以该文件为准。未登录时走 `e10-connect` 默认授权入口。`--is-connector` 本任务内只判定一次。
 
 # 泛微 OA 授权助手
 

@@ -6,12 +6,13 @@ metadata:
   ai.workbuddy.display_name_en: Weaver Attendance Assistant
   ai.workbuddy.description_zh: 查询与处理 E9/E10 考勤：打卡、签到记录、假期余额、请假出差加班明细、考勤汇总与流程。
   ai.workbuddy.description_en: Query and handle attendance in E9/E10: punch records, vacation balance, leave, business trip, overtime details, summaries and attendance workflows.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 2.0.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared"]'
+  ai.workbuddy.cliHelp: e10 commands
 ---
-**开始前先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。认证、连接器判据、CLI 独占凭证、输出契约、高风险写确认、安全红线以该文件为准。未登录时走 `e10-connect` 默认授权入口。`--is-connector` 本任务内只判定一次。
 
 # 泛微考勤助手
 
@@ -20,6 +21,11 @@ metadata:
 - 「我还有几天年假」「这个月迟到几次」「我昨天打卡了没」
 - 「拉一下 11 月的加班明细」「部门缺勤汇总」
 - 「帮我在考勤流程里保存一条请假数据」
+
+## 任务入口
+
+1. 第一轮并行发起：Read `e10-shared`（若未读）、`e10 memory get --json`（新一轮对话才需要）、读本域 reference。
+2. 写操作一律 `e10 api prepare <id> <入参> --json` → 用户确认 → `e10 api apply <id> <同样入参> --continuation <token> --yes --json` → 一次只读回查。
 
 ## 命令与接口
 

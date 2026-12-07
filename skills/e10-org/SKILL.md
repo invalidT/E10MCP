@@ -28,9 +28,11 @@ metadata:
 
 1. **第一轮并行发起**：
    - Read `../e10-shared/SKILL.md`（若尚未读）
+   - `e10 memory get --json` —— 读部门 / 字段别名与语义（新一轮对话才需要）
    - 读 [`references/usage.md`](references/usage.md)（查询技巧与字段说明，仅查询类需要）
    - 涉及同步 / 写操作时读 [`references/api-org.md`](references/api-org.md) 确认参数
 2. **执行任务**：按「三、选哪个命令」与「四、标准处理链」。
+3. **任务结束保存记忆**：新澄清的部门别名、工号字段含义等，用 `e10 memory extract --msg-list '<对话 JSON>' --json` 保存。
 
 ## 三、选哪个命令（意图 → 命令路由表）
 

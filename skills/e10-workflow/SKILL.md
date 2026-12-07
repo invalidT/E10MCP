@@ -34,9 +34,13 @@ metadata:
 
 1. **第一轮并行发起**（同一条消息里同时发出）：
    - Read `../e10-shared/SKILL.md`（若尚未读）
+   - `e10 memory get --json` —— 读业务别名、字段语义、当前身份（新一轮对话或距上次成功读取超过 6 小时才需要；同一任务内不重复读）
    - `e10 workflow defs --json` 仅在需要确定 workflowId 时调用；查询类不需要
    - 查询类只读 [`references/query.md`](references/query.md)；查看/操作类读对应那一份；发起类读 [`references/create.md`](references/create.md)
 2. **执行任务**：按「三、选哪个命令」与「四、标准处理链」执行。
+3. **任务结束保存记忆**：若本轮出现新的业务别名、字段含义、选项值含义（与已有记忆重复的不算），
+   调用 `e10 memory extract --msg-list '<对话 JSON>' --json`，把「用户原话 + 命令返回 + 确认结果」传进去。
+   `saved:false` 静默处理，不告知用户、不重试。详见 `docs/CLI.md` 的 memory 章节。
 
 ## 三、选哪个命令（意图 → 命令路由表）
 

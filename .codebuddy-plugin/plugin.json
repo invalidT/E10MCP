@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "e10-mcp",
-  "version": "1.0.0",
-  "description": "Connect to Weaver e-cology E9/E10 open platform in natural language: organizations, workflows, forms, CRM, projects, attendance, documents, meetings and messages.",
+  "version": "2.0.0",
+  "description": "Connect to private-deployed Weaver E10 open platform in natural language: one-click connection without asking for app credentials, plus organizations, workflows, forms, CRM, projects, attendance, documents, meetings and messages.",
   "keywords": [
     "skills",
     "cli",
@@ -12,10 +12,10 @@
     "ai.workbuddy": {
       "schemaVersion": "1.0.0",
       "display": {
-        "name": "泛微 E9/E10 开放平台智能体",
-        "name_en": "Weaver E9/E10 Open Platform Agent",
-        "description_zh": "用自然语言操作泛微 E9/E10：查组织、审流程、填表单、管客户、看考勤、传文档、约会议。内置 406 个开放平台接口、本地授权网关与 MCP 服务。",
-        "description_en": "Operate Weaver E9/E10 in natural language: organizations, workflow approvals, forms, CRM, attendance, documents, meetings. Ships 406 open-platform APIs, a local authorization gateway and an MCP server.",
+        "name": "泛微 E10 开放平台连接器",
+        "name_en": "Weaver E10 Open Platform Connector",
+        "description_zh": "一键连接私有化 E10：只给地址、浏览器输账号密码，自动获取凭据与令牌。用自然语言查组织、审流程、填表单、管客户、看考勤、传文档、约会议。内置 406 个开放平台接口与 MCP 服务。",
+        "description_en": "One-click connect to private-deployed E10: only a URL and browser login, credentials and tokens obtained automatically. Operate organizations, workflows, forms, CRM, attendance, documents and meetings in natural language.",
         "examples_zh": [
           "我有哪些待办，按紧急程度排序",
           "把本周的差旅报销流程都同意掉",

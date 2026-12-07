@@ -72,6 +72,7 @@ const HELP = `
   doc list | download | upload
 
 其它
+  memory get|set|extract 业务语义记忆（按 profile 隔离）
   doctor                 环境与连通性自检
   mcp                    以 MCP Server 方式运行（stdio）
   help                   显示帮助
@@ -165,6 +166,17 @@ async function dispatch(argv) {
         apply: () => apiCmd.apply(positional.slice(2), flags),
       }[sub];
       if (!fn) throw new E10Error('usage', 'unknown_subcommand', `未知子命令：api ${sub}`);
+      return fn();
+    }
+    case 'memory': {
+      const memoryCmd = require('./commands/memory');
+      const sub = positional[1] || 'get';
+      const fn = {
+        get: () => memoryCmd.get(positional.slice(2), flags),
+        set: () => memoryCmd.set(positional.slice(2), flags),
+        extract: () => memoryCmd.extract(positional.slice(2), flags),
+      }[sub];
+      if (!fn) throw new E10Error('usage', 'unknown_subcommand', `未知子命令：memory ${sub}`);
       return fn();
     }
     case 'doctor': {

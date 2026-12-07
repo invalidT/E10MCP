@@ -6,12 +6,13 @@ metadata:
   ai.workbuddy.display_name_en: Weaver CRM Assistant
   ai.workbuddy.description_zh: 查询与维护 E9/E10 CRM 数据：客户、联系人、线索、商机、订单回款、产品、资金。
   ai.workbuddy.description_en: Query and maintain CRM data in E9/E10: customers, contacts, leads, opportunities, orders and payments, products, capital.
-  ai.workbuddy.version: 1.0.0
+  ai.workbuddy.version: 2.0.0
   ai.workbuddy.author: 泛微网络科技股份有限公司
   ai.workbuddy.requires: '{"bins": ["e10"]}'
   ai.workbuddy.dependencies: '["e10-shared"]'
+  ai.workbuddy.cliHelp: e10 commands
 ---
-**开始前先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。
+**开始前必须先读 [`../e10-shared/SKILL.md`](../e10-shared/SKILL.md)**。认证、连接器判据、CLI 独占凭证、输出契约、高风险写确认、安全红线以该文件为准。未登录时走 `e10-connect` 默认授权入口。`--is-connector` 本任务内只判定一次。
 
 # 泛微 CRM 助手
 
@@ -20,6 +21,12 @@ metadata:
 - 「查一下泛微这个客户」「有哪些商机」「本月订单回款情况」
 - 「新增一个联系人」「把客户负责人改一下」
 - 需要按名称模糊检索客户/联系人/商机
+
+## 任务入口
+
+1. 第一轮并行发起：Read `e10-shared`（若未读）、`e10 memory get --json`（新一轮对话才需要）、读本域 reference。
+2. 写操作一律 `e10 api prepare <id> <入参> --json` → 用户确认 → `e10 api apply <id> <同样入参> --continuation <token> --yes --json` → 一次只读回查。
+3. 任务结束若有新客户/字段语义，用 `e10 memory extract --msg-list '<对话 JSON>' --json` 保存。
 
 ## 模块与接口
 
