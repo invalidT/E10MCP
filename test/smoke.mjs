@@ -244,6 +244,50 @@ await step('列表接口返回 renderMarkdown 话术', async () => {
   assert.match(data.renderMarkdown, /\| 标题 \|/);
 });
 
+/* ------------------------------ 环境包 ------------------------------ */
+const PACK_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'e10-pack-test-'));
+const packEnv = { ...env, E10_MCP_HOME: PACK_HOME };
+async function packCli(args) {
+  try {
+    const { stdout } = await execFileAsync(process.execPath, [BIN, ...args], { env: packEnv, cwd: ROOT, maxBuffer: 10 * 1024 * 1024 });
+    return { code: 0, stdout };
+  } catch (e) { return { code: e.code || 1, stdout: e.stdout || '', stderr: e.stderr || '' }; }
+}
+
+await step('envpack init 写入仓库坐标', async () => {
+  const res = await packCli(['envpack', 'init', '--app-id', 'A1', '--obj-id', 'O1', '--form-id', 'F1',
+    '--field-version', 'V1', '--field-data', 'D1', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  assert.equal(data.ok, true);
+  assert.equal(data.repo.appId, 'A1');
+});
+
+await step('envpack build 生成含版本与校验和的包', async () => {
+  const res = await packCli(['envpack', 'build', '--include', 'doc=README.md', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  assert.equal(data.ok, true);
+  assert.match(data.version, /^\d{8}\.\d{6}$/);
+  assert.match(data.sha256, /^[0-9a-f]{64}$/);
+  const pack = JSON.parse(fs.readFileSync(data.file, 'utf8'));
+  assert.ok(pack.files.doc.includes('E10_MCP'), '应内嵌指定文档内容');
+});
+
+await step('envpack build 拒绝含凭据的包', async () => {
+  const secretFile = path.join(PACK_HOME, 'secret.txt');
+  fs.writeFileSync(secretFile, '{"app_secret":"abcdefghijklmnop"}');
+  const res = await packCli(['envpack', 'build', '--include', 's=' + secretFile, '--json']);
+  assert.notEqual(res.code, 0);
+  assert.match(res.stderr || res.stdout, /envpack_contains_secret/);
+});
+
+await step('envpack verify 未 sync 时拒绝', async () => {
+  const res = await packCli(['envpack', 'verify', '--json']);
+  assert.notEqual(res.code, 0);
+  assert.match(res.stderr || res.stdout, /pack_stale|envpack_not_synced/);
+});
+
 /* ------------------------------ 授权网关 ------------------------------ */
 const gatewayPort = 17690 + Math.floor(Math.random() * 40);
 let gatewayProc;

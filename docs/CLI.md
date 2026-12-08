@@ -162,7 +162,37 @@ e10 --is-connector true auth login --agent_type workbuddy
 
 业务 skill 在新一轮对话开始时 `memory get`，任务结束若有新语义则 `memory extract`，实现"越用越懂客户 OA"。
 
-## 6. 其它
+## 6. 环境包 `e10 envpack`
+
+按**真实 E10 系统**沉淀能力、版本化下发。设计见 `docs/ENV-PACK.md`，接口契约见
+`skills/e10-connect/references/endpoints.md`。存储载体是一个专用 eBuilder 空应用 + 一张数据表。
+
+| 命令 | 说明 |
+| --- | --- |
+| `e10 envpack init --app-id <A> --obj-id <O> --form-id <F> --field-version <V> --field-data <D> [--layout-id L] [--tenant-key T]` | 配置仓库坐标（一次性；ID 从表单设计器/表单管理页获取，见 endpoints.md） |
+| `e10 envpack distill [--wfp-code <code>] [--workflows-file <json>]` | 采集当前环境能力（可建流程等），结果写 `packs/<profile>/distill.json` |
+| `e10 envpack build [--version v] [--include key=path] [--workflows <json>] [--oa-version v]` | 生成 pack JSON（含版本号、sha256、内嵌任意文本文件内容），落地 `packs/<profile>/` |
+| `e10 envpack publish [--file <pack.json>]` | 把 pack 写入 E10 仓库表（form/core/saveFormData），版本 +1 |
+| `e10 envpack sync [--version v]` | 从仓库读取最新 pack，校验并落地为本地 `current.json` |
+| `e10 envpack verify` | 校验本地当前包完整性（sha256） |
+| `e10 envpack info` | 查看仓库配置与本地包状态 |
+
+**版本闸门**：未 `sync` 或本地包缺失时，受保护的调用会被拒绝（`pack_stale`），必须先下发。
+**红线**：`build` 会扫描包内是否含凭据（access_token/app_secret/eteamsid 等赋值），命中即拒绝生成。
+`--include key=path` 可纳入 CLI、py、doc、markdown 等任意文本文件；二进制大文件暂不支持（用文本/JSON 表达）。
+
+典型流程（管理员）：
+```bash
+e10 envpack init --app-id 1346516513991978721 --obj-id 1346517915685732354 \
+  --form-id 1346517915685732357 --field-version 1346517988742119441 \
+  --field-data 1346517988742119442 --tenant-key tqrw3isc07
+e10 envpack distill --workflows-file workflows.json
+e10 envpack build --include workflow-skill=skills/e10-workflow/SKILL.md --workflows packs/default/distill-workflows.json
+e10 envpack publish --json
+```
+使用者：`e10 envpack sync` 后即可调用；每次管理员发布新版本后必须重新 sync。
+
+## 7. 其它
 
 | 命令 | 说明 |
 | --- | --- |
@@ -170,7 +200,7 @@ e10 --is-connector true auth login --agent_type workbuddy
 | `e10 mcp` | 以 MCP Server（stdio）运行 |
 | `e10 help` / `e10 --version` | 帮助 / 版本（含接口目录版本与数量） |
 
-## 7. 退出码
+## 8. 退出码
 
 | 码 | type | 含义 |
 | --- | --- | --- |
@@ -182,7 +212,7 @@ e10 --is-connector true auth login --agent_type workbuddy
 | 5 | api | 开放平台返回 errcode≠0 |
 | 6 | network | 连接/超时/证书 |
 
-## 8. 环境变量
+## 9. 环境变量
 
 | 变量 | 作用 |
 | --- | --- |

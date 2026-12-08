@@ -130,14 +130,53 @@ GET /api/ec/dev/auth/app/list
 传错 ID 会报 `应用不存在` / `表单不存在`。**逐位核对，位数不同就是错的值**。
 实测：`getAllData` 用表单模型 ID + `{userid, tenantKey, datajson:{header:{objId,tenantKey,userid}}}`
 返回 `{"code":"0","msg":"success","data":{"datas":[]}}`，读取链路验证通过。
-`saveFormData` 的 datajson 内部结构（header/mainTable/datas 的确切 schema）尚未探明，
-报错会逐层提示缺失参数；下次在**运行态视图页**新建一条数据并抓包即可一次拿到。
+### 写入数据：用 `form/core/saveFormData`（**不是** dataset/v1/saveFormData）
 
-**自建字段用数字 fieldId（重要）**：getFields 返回的自建字段 `fieldId` 是数字串
-（实测 `1346517988742119441`→dataversion、`...442`→datajson），不是字段名。
-写数据时行对象必须用数字 fieldId 作 key，用字段名会报"参数异常"。
-另：前端 JS 里数据集入口用 `mainTableData: []` / `detailTableData: {}`，
-可能暗示 datajson 相关结构，但尚未在 dataset 接口上验证。
+**踩坑结论**：试了 10+ 轮的 `/api/ebuilder/form/dataset/v1/saveFormData` 是错误接口，
+它始终报 `mainTable/datas 参数异常`。真正可用的写入接口是：
+
+```
+POST /api/ebuilder/form/form/core/saveFormData?formId=<表单实例ID>
+```
+
+必填 header（缺一不可，来自浏览器真实请求）：
+`content-type: application/json;charset=UTF-8`、`ebbusinessid: <表单实例ID>`、
+`eteamsid: <登录态 ETEAMSID>`、`langtype: zh_CN`、`timezoneoffset: -480`
+
+请求体（实测 `code:200` 写入成功）：
+```json
+{
+  "module": "ebuilderform",
+  "customParam": {
+    "objId": "<表单模型ID>", "name": "pack-<版本>", "firstDataName": "pack-<版本>",
+    "dataStatus": "submit", "rightType": "0", "appId": "<appId>",
+    "isFlowEnd": false, "customMarkClearedFieldIds": []
+  },
+  "appId": "<appId>", "permissionId": "",
+  "formData": {
+    "module": "ebuilderform",
+    "dataDetails": [
+      { "formField": { "id": "<数字fieldId>" }, "content": "1.0" },
+      { "formField": { "id": "<数字fieldId>" }, "dataText": { "content": "<JSON字符串>" } }
+    ],
+    "client": "pc", "dataStatus": "submit",
+    "form": { "id": "<表单实例ID>" },
+    "formLayout": { "id": "<布局ID>" }, "multipleLayoutId": "<多布局ID>"
+  }
+}
+```
+
+- 短文本字段用 `content`，多行文本字段用 `dataText.content`；
+- **自建字段的 fieldId 是数字串**（实测 `1346517988742119441`→dataversion、
+  `...442`→datajson），必须用 `getFields` 返回的 `fieldId`，**不能用字段名**；
+- 布局 ID 从 `customParam` 所在表单的设计器获取（实测 `...2465` / `...2466`）。
+
+### 读取验证（已通过）
+
+`POST /api/ebuilder/form/dataset/v1/getAllData`，body
+`{userid, tenantKey, datajson:{header:{objId:<表单模型ID>,tenantKey,userid}}}` →
+`j.data.datas[]`，每条含 `dataversion.value` / `datajson.value`（JSON 字符串完整保留）。
+实测写入→读回闭环通过，证明 eBuilder 表单可作为环境包仓库（JSON 文本，非二进制 zip）。
 
 **运行态页面的访问条件**：viewport URL 必须带全 `menuName`/`urlPageTitle`/`selectedId`
 参数（照抄浏览器地址栏），缺参数会导致"应用不存在"。即便如此该环境仍偶发失败，
