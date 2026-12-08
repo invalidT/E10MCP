@@ -170,6 +170,7 @@ e10 --is-connector true auth login --agent_type workbuddy
 | 命令 | 说明 |
 | --- | --- |
 | `e10 envpack init --app-id <A> --obj-id <O> --form-id <F> --field-version <V> --field-data <D> [--layout-id L] [--tenant-key T]` | 配置仓库坐标（一次性；ID 从表单设计器/表单管理页获取，见 endpoints.md） |
+| `e10 envpack set-session --eteamsid <值>` | 管理员保存门户会话到本地 `~/.e10-mcp/envpack/<profile>.session.json`（0600，不回显明文、不进包）。供 `publish` 使用；也可每次用 `--eteamsid` 临时传入 |
 | `e10 envpack distill [--wfp-code <code>] [--workflows-file <json>]` | 采集当前环境能力（可建流程等），结果写 `packs/<profile>/distill.json` |
 | `e10 envpack build [--version v] [--include key=path] [--workflows <json>] [--oa-version v]` | 生成 pack JSON（含版本号、sha256、内嵌任意文本文件内容），落地 `packs/<profile>/` |
 | `e10 envpack publish [--file <pack.json>]` | 把 pack 写入 E10 仓库表（form/core/saveFormData），版本 +1 |

@@ -74,7 +74,7 @@ const HELP = `
 
 其它
   memory get|set|extract 业务语义记忆（按 profile 隔离）
-  envpack init|distill|build|publish|sync|verify|info
+  envpack init|set-session|distill|build|publish|sync|verify|info
                          环境包：按真实 E10 沉淀能力、版本化下发（未 sync 禁止调用）
   doctor                 环境与连通性自检
   mcp                    以 MCP Server 方式运行（stdio）

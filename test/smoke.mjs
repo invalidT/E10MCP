@@ -288,6 +288,16 @@ await step('envpack verify 未 sync 时拒绝', async () => {
   assert.match(res.stderr || res.stdout, /pack_stale|envpack_not_synced/);
 });
 
+await step('envpack set-session 保存门户会话且不回显明文', async () => {
+  const res = await packCli(['envpack', 'set-session', '--eteamsid', 'PCACCOUNT_test-token-123456', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  assert.equal(data.ok, true);
+  assert.ok(data.eteamsid.includes('...'), '应隐藏明文');
+  const sf = JSON.parse(fs.readFileSync(data.savedTo, 'utf8'));
+  assert.equal(sf.eteamsid, 'PCACCOUNT_test-token-123456');
+});
+
 await step('版本闸门：配置仓库但未 sync 时禁止 api call', async () => {
   const res = await packCli(['api', 'call', 'workflow.todo', '--json']);
   assert.notEqual(res.code, 0);

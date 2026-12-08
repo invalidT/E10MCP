@@ -183,9 +183,34 @@ function buildSaveBody(repo, version, packJson) {
   };
 }
 
-/** 用 CLI 的登录态拿 ETEAMSID（从 token 或 cookie；无则从 profile 的 eteamsid） */
-async function portalHeaders(profile, repo, flags) {
-  const eteamsid = flagStr(flags, 'eteamsid') || profile.eteamsid || '';
+/** 门户会话文件（按 profile 隔离，0600，不进 pack） */
+function sessionFile(profile) {
+  return path.join(homeDir(), 'envpack', `${profile || 'default'}.session.json`);
+}
+
+/**
+ * set-session：保存门户会话 ETEAMSID 到本机（管理员操作，值不回显、不进 pack）。
+ * 管理员在自己的浏览器 F12 → Application → Cookies 复制 ETEAMSID 后执行。
+ */
+function setSession(positional, flags) {
+  const profileName = flagStr(flags, 'profile');
+  const eteamsid = flagStr(flags, 'eteamsid');
+  if (!eteamsid) throw new E10Error('usage', 'eteamsid_required', '请提供 --eteamsid <值>（从浏览器 Cookie 复制，勿贴到对话）');
+  const f = sessionFile(profileName);
+  fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(f, JSON.stringify({ eteamsid, savedAt: new Date().toISOString() }, null, 2), { mode: 0o600 });
+  json({ ok: true, profile: profileName || 'default', savedTo: f, eteamsid: `${eteamsid.slice(0, 8)}...(已隐藏)` });
+}
+
+/** 用 CLI 的登录态拿 ETEAMSID（命令行 > 会话文件 > profile） */
+async function portalHeaders(profile, repo, flags, profileName) {
+  let eteamsid = flagStr(flags, 'eteamsid') || profile.eteamsid || '';
+  if (!eteamsid) {
+    const f = sessionFile(profileName);
+    if (fs.existsSync(f)) {
+      try { eteamsid = JSON.parse(fs.readFileSync(f, 'utf8')).eteamsid || ''; } catch (e) { /* ignore */ }
+    }
+  }
   const h = {
     'content-type': 'application/json;charset=UTF-8',
     ebbusinessid: repo.formId,
@@ -221,7 +246,7 @@ async function publish(positional, flags) {
 
   const url = `${baseUrl}/api/ebuilder/form/form/core/saveFormData?formId=${encodeURIComponent(repo.formId)}`;
   const body = buildSaveBody(repo, pack.version, packJson);
-  const headers = await portalHeaders(profile, repo, flags);
+  const headers = await portalHeaders(profile, repo, flags, profileName);
 
   let rsp;
   try {
@@ -400,6 +425,7 @@ async function run(positional, flags) {
   const sub = positional[0] || 'verify';
   switch (sub) {
     case 'init': return init(positional.slice(1), flags);
+    case 'set-session': return setSession(positional.slice(1), flags);
     case 'build': return build(positional.slice(1), flags);
     case 'distill': return distill(positional.slice(1), flags);
     case 'publish': return publish(positional.slice(1), flags);
