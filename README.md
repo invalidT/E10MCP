@@ -293,8 +293,13 @@ node install.mjs --force         # 覆盖更新
 }
 ```
 
-工具：`e10_auth_status`、`e10_config_list`、`e10_api_search`、`e10_api_schema`、`e10_api_call`。
+工具：`e10_auth_status`、`e10_config_list`、`e10_api_search`、`e10_api_schema`、`e10_api_call`，
+以及环境包四件套：`e10_envpack_status`、`e10_envpack_distill`（管理员自动采集真实环境能力）、
+`e10_envpack_publish`（发布到 E10 仓库）、`e10_envpack_sync`（使用者下发）。
+
 授权先执行一次 `e10 auth login`，MCP 复用同一份 `~/.e10-mcp` 配置。
+**版本闸门**：配置环境包仓库后，`e10_api_call` 在未 sync 时会拒绝调用（`pack_stale`），
+确保智能体用的永远是当前系统的真实能力。
 
 ## 八、测试与校验
 

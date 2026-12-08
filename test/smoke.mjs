@@ -720,6 +720,7 @@ await step('MCP server 完成 initialize / tools/list / tools/call', async () =>
   sendMsg({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } });
   sendMsg({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   sendMsg({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'e10_api_search', arguments: { keyword: '待办', limit: 3 } } });
+  sendMsg({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'e10_envpack_status', arguments: {} } });
 
   const waitFor = async (id) => {
     for (let i = 0; i < 60; i += 1) {
@@ -733,10 +734,18 @@ await step('MCP server 完成 initialize / tools/list / tools/call', async () =>
   const init = await waitFor(1);
   assert.equal(init.result.serverInfo.name, 'e10-mcp');
   const tools = await waitFor(2);
-  assert.ok(tools.result.tools.length >= 5);
+  assert.ok(tools.result.tools.length >= 9);
+  const toolNames = tools.result.tools.map((t) => t.name);
+  for (const n of ['e10_envpack_status', 'e10_envpack_distill', 'e10_envpack_publish', 'e10_envpack_sync']) {
+    assert.ok(toolNames.includes(n), `MCP 应暴露 ${n}`);
+  }
   const call = await waitFor(3);
   const payload = JSON.parse(call.result.content[0].text);
   assert.ok(payload.total > 0);
+  const packStatus = await waitFor(4);
+  const packPayload = JSON.parse(packStatus.result.content[0].text);
+  assert.equal(packPayload.ok, true);
+  assert.ok('repoConfigured' in packPayload && 'ready' in packPayload);
   child.kill();
 });
 

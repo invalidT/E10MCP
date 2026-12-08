@@ -17,6 +17,7 @@ const store = require('../config');
 const { OpenApiClient } = require('../client');
 const { E10Auth } = require('../client/e10auth');
 const { E9Auth } = require('../client/e9auth');
+const envpack = require('../commands/envpack');
 const pkg = require('../../package.json');
 
 const PROTOCOL_VERSION = '2024-11-05';
@@ -69,6 +70,42 @@ const TOOLS = [
         as: { type: 'string', description: '以哪个身份调用（账号 / userid / 姓名）；多身份未选择时必填' },
       },
       required: ['operation'],
+    },
+  },
+  {
+    name: 'e10_envpack_status',
+    description: '查看环境包状态：仓库坐标、已采集数据（流程/菜单数）、本地已下发的版本。调用业务接口前用它确认环境包是否就绪。',
+    inputSchema: { type: 'object', properties: { profile: { type: 'string' } } },
+  },
+  {
+    name: 'e10_envpack_distill',
+    description:
+      '管理员专用：从当前真实 E10 系统自动采集能力（可建流程、应用菜单、系统版本、授权模块），写入环境包原料。需先用 e10 envpack set-session 保存门户会话（管理员登录一次即可）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        profile: { type: 'string' },
+        userid: { type: 'string', description: '管理员 userid，缺省取仓库/profile 配置' },
+        eteamsid: { type: 'string', description: '门户会话（可选；优先用已保存的会话）' },
+      },
+    },
+  },
+  {
+    name: 'e10_envpack_publish',
+    description:
+      '管理员专用：把最新环境包发布到 E10 专用仓库表（eBuilder 应用），版本号递增。发布后使用者必须 sync 才能调用新能力。',
+    inputSchema: {
+      type: 'object',
+      properties: { profile: { type: 'string' }, eteamsid: { type: 'string' } },
+    },
+  },
+  {
+    name: 'e10_envpack_sync',
+    description:
+      '使用者：从 E10 仓库下发最新环境包到本地，校验 sha256。未下发或包过期时，e10_api_call 会被版本闸门拒绝。',
+    inputSchema: {
+      type: 'object',
+      properties: { profile: { type: 'string' }, eteamsid: { type: 'string' } },
     },
   },
 ];
@@ -127,7 +164,47 @@ async function callTool(name, args = {}) {
         subParams: op.subParams,
       };
     }
+    case 'e10_envpack_status': {
+      const profileName = store.resolveProfileName(args.profile);
+      const repo = envpack.loadRepo(profileName);
+      const dir = envpack.packsDir(profileName);
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const curFile = path.join(dir, 'current.json');
+      const current = fs.existsSync(curFile) ? JSON.parse(fs.readFileSync(curFile, 'utf8')) : null;
+      const distill = path.join(dir, 'distill.json');
+      const collected = fs.existsSync(distill) ? JSON.parse(fs.readFileSync(distill, 'utf8')) : null;
+      return {
+        ok: true, profile: profileName,
+        repoConfigured: Boolean(repo), repo,
+        local: current,
+        collected: collected ? {
+          workflows: (collected.workflows || []).length,
+          menus: (collected.menus || []).length,
+          version: collected.version, errors: collected.errors || [],
+        } : null,
+        ready: Boolean(current && fs.existsSync(current.file)),
+      };
+    }
+    case 'e10_envpack_distill': {
+      const flags = { ...args, __quiet: true };
+      // 底层函数直接写入 packs/<profile>/distill.json，结果通过 flags.__result 返回
+      await envpack.distill([], flags);
+      return flags.__result || { ok: false, error: 'distill 未返回结果' };
+    }
+    case 'e10_envpack_publish': {
+      const flags = { ...args, __quiet: true };
+      await envpack.publish([], flags);
+      return flags.__result || { ok: false, error: 'publish 未返回结果' };
+    }
+    case 'e10_envpack_sync': {
+      const flags = { ...args, __quiet: true };
+      await envpack.sync([], flags);
+      return flags.__result || { ok: false, error: 'sync 未返回结果' };
+    }
     case 'e10_api_call': {
+      // 版本闸门：配置了仓库但未 sync 时拒绝（MCP 通道同样强制）
+      envpack.assertReady(store.resolveProfileName(args.profile), args);
       const op = catalog.resolve(args.operation);
       const profile = store.getProfile(args.profile);
       if (args.as) profile.as = String(args.as);
@@ -196,6 +273,11 @@ async function handle(msg) {
 
 function startMcp() {
   const rl = readline.createInterface({ input: process.stdin, terminal: false });
+  // 追踪在途请求：stdin 关闭时（如批量管道输入）必须等异步工具完成，
+  // 否则 distill/publish/sync 这类含 fetch 的调用会被 process.exit 打断。
+  let pending = 0;
+  let closing = false;
+  const maybeExit = () => { if (closing && pending === 0) process.exit(0); };
   rl.on('line', (line) => {
     const text = line.trim();
     if (!text) return;
@@ -206,11 +288,14 @@ function startMcp() {
       send({ id: null, error: { code: -32700, message: 'Parse error' } });
       return;
     }
-    Promise.resolve(handle(msg)).catch((e) => {
-      if (msg.id !== undefined) send({ id: msg.id, error: { code: -32603, message: e.message } });
-    });
+    pending += 1;
+    Promise.resolve(handle(msg))
+      .catch((e) => {
+        if (msg.id !== undefined) send({ id: msg.id, error: { code: -32603, message: e.message } });
+      })
+      .finally(() => { pending -= 1; maybeExit(); });
   });
-  rl.on('close', () => process.exit(0));
+  rl.on('close', () => { closing = true; maybeExit(); });
   process.stderr.write(`[e10-mcp] MCP server 已启动（stdio），工具数 ${TOOLS.length}\n`);
   return new Promise(() => {});
 }

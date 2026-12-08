@@ -25,6 +25,16 @@ const store = require('../config');
 const { json, out } = require('../output');
 const { OpenApiClient } = require('../client');
 
+/**
+ * MCP 内联调用时不能往 stdout 打印（会污染 stdio 协议）。
+ * __quiet=true 时把结果挂到 flags.__result 并返回，由 MCP 层取用。
+ */
+function emit(data, flags) {
+  if (flags && flags.__quiet) { flags.__result = data; return data; }
+  json(data);
+  return data;
+}
+
 function homeDir() {
   const home = process.env.E10_MCP_HOME
     ? path.resolve(process.env.E10_MCP_HOME)
@@ -96,7 +106,7 @@ function init(positional, flags) {
     throw new E10Error('usage', 'envpack_init_incomplete', `缺少必填参数：${missing.join(', ')}`);
   }
   saveRepo(profileName, repo);
-  json({ ok: true, profile: profileName || 'default', repo, path: repoFile(profileName) });
+  emit({ ok: true, profile: profileName || 'default', repo, path: repoFile(profileName) }, flags);
 }
 
 /**
@@ -166,7 +176,7 @@ function build(positional, flags) {
   const outFile = path.join(dir, `pack-${version}.json`);
   fs.writeFileSync(outFile, JSON.stringify(pack, null, 2));
 
-  json({ ok: true, version, sha256: checksum, file: outFile, files: Object.keys(pack.files) });
+  emit({ ok: true, version, sha256: checksum, file: outFile, files: Object.keys(pack.files) }, flags);
 }
 
 /** 构造写入请求体（实测可用的 form/core/saveFormData 格式） */
@@ -212,7 +222,7 @@ function setSession(positional, flags) {
   const f = sessionFile(profileName);
   fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
   fs.writeFileSync(f, JSON.stringify({ eteamsid, savedAt: new Date().toISOString() }, null, 2), { mode: 0o600 });
-  json({ ok: true, profile: profileName || 'default', savedTo: f, eteamsid: `${eteamsid.slice(0, 8)}...(已隐藏)` });
+  emit({ ok: true, profile: profileName || 'default', savedTo: f, eteamsid: `${eteamsid.slice(0, 8)}...(已隐藏)` }, flags);
 }
 
 /** 用 CLI 的登录态拿 ETEAMSID（命令行 > 会话文件 > profile） */
@@ -277,7 +287,7 @@ async function publish(positional, flags) {
     throw new E10Error('pack', 'envpack_publish_rejected', `E10 拒绝写入：${text.slice(0, 400)}`);
   }
 
-  json({ ok: true, version: pack.version, recordId: data.data && data.data.id, sha256: pack.sha256 });
+  emit({ ok: true, version: pack.version, recordId: data.data && data.data.id, sha256: pack.sha256 }, flags);
 }
 
 /** 从仓库表读取所有 pack 版本记录 */
@@ -351,7 +361,7 @@ async function sync(positional, flags) {
     version: latest.version, file, recordId: latest.recordId, syncedAt: new Date().toISOString(),
   }, null, 2));
 
-  json({ ok: true, version: latest.version, file, recordId: latest.recordId, available: packs.map((p) => p.version) });
+  emit({ ok: true, version: latest.version, file, recordId: latest.recordId, available: packs.map((p) => p.version) }, flags);
 }
 
 /** verify：校验本地当前包完整性 */
@@ -366,7 +376,7 @@ function verify(positional, flags) {
   const { sha256: stored, ...rest } = pack;
   const actual = sha256(JSON.stringify(rest));
   const integrity = stored ? (stored === actual ? 'ok' : 'mismatch') : 'no-checksum';
-  json({
+  emit({
     ok: integrity !== 'mismatch',
     version: cur.version,
     schema: pack.schema,
@@ -374,7 +384,7 @@ function verify(positional, flags) {
     sha256: stored || '',
     integrity,
     syncedAt: cur.syncedAt,
-  });
+  }, flags);
 }
 
 /**
@@ -500,13 +510,13 @@ async function distill(positional, flags) {
   const dir = packsDir(profileName);
   const file = path.join(dir, 'distill.json');
   fs.writeFileSync(file, JSON.stringify(collected, null, 2));
-  json({
+  emit({
     ok: true, file,
     workflows: collected.workflows.length,
     menus: collected.menus.length,
     version: collected.version,
     errors: collected.errors,
-  });
+  }, flags);
 }
 
 async function run(positional, flags) {
@@ -524,11 +534,11 @@ async function run(positional, flags) {
       const repo = loadRepo(profileName);
       const curFile = path.join(packsDir(profileName), 'current.json');
       const cur = fs.existsSync(curFile) ? JSON.parse(fs.readFileSync(curFile, 'utf8')) : null;
-      json({ ok: true, repo, local: cur, packsDir: packsDir(profileName) });
+      emit({ ok: true, repo, local: cur, packsDir: packsDir(profileName) }, flags);
       return;
     }
     default: throw new E10Error('usage', 'unknown_subcommand', `未知子命令：envpack ${sub}`);
   }
 }
 
-module.exports = { run, init, build, publish, sync, verify, assertReady, loadRepo, packsDir };
+module.exports = { run, init, setSession, build, distill, publish, sync, verify, assertReady, loadRepo, packsDir };
