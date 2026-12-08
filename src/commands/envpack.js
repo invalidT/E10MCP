@@ -88,6 +88,7 @@ function init(positional, flags) {
     layoutId: flagStr(flags, 'layout-id'),
     multiLayoutId: flagStr(flags, 'multi-layout-id'),
     tenantKey: flagStr(flags, 'tenant-key'),
+    userid: flagStr(flags, 'userid'),
     updatedAt: new Date().toISOString(),
   };
   const missing = ['appId', 'objId', 'formId', 'fieldVersion', 'fieldData'].filter((k) => !repo[k]);
@@ -271,15 +272,17 @@ async function publish(positional, flags) {
 async function fetchRecords(profileName, profile, repo, flags) {
   const baseUrl = String(profile.baseUrl || '').replace(/\/+$/, '');
   const tk = tenantKey(profile, flags) || repo.tenantKey;
-  const uid = flagStr(flags, 'userid') || profile.userid || '';
+  const uid = flagStr(flags, 'userid') || profile.userid || repo.userid || '';
   const url = `${baseUrl}/api/ebuilder/form/dataset/v1/getAllData`;
   const body = {
     userid: uid, tenantKey: tk,
     datajson: { header: { objId: repo.objId, tenantKey: tk, userid: uid } },
   };
+  // 门户接口走会话（eteamsid header），不用开放平台 token
+  const headers = await portalHeaders(profile, repo, flags, profileName);
   const rsp = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
     credentials: 'include',
     signal: AbortSignal.timeout(flagInt(flags, 'timeout', 30000)),
@@ -308,11 +311,14 @@ async function sync(positional, flags) {
   // 每条记录的 datajson.value 是 pack JSON 字符串；按 version 排序取最新
   const packs = [];
   for (const rec of records) {
-    const dj = rec[repo.fieldData];
-    const content = dj && (dj.value || (dj.dataText && dj.dataText.content));
+    // getAllData 返回用的是字段名 datajson（{fieldName,fieldKey,value}），兼容数字 fieldId
+    const dj = rec.datajson || rec[repo.fieldData];
+    const content = dj && (typeof dj === 'string' ? dj : (dj.value || (dj.dataText && dj.dataText.content)));
     if (!content) continue;
     try {
       const p = JSON.parse(typeof content === 'string' ? content : JSON.stringify(content));
+      // 只认本项目的环境包（schema 标记 + 合法版本号），跳过手工测试数据
+      if (p.schema !== 'e10-envpack/1' || !/^\d{8}\.\d{6}$/.test(String(p.version || ''))) continue;
       packs.push({ recordId: rec.id, version: p.version, pack: p, raw: content });
     } catch { /* 跳过非本项目的记录 */ }
   }
