@@ -288,6 +288,24 @@ await step('envpack verify 未 sync 时拒绝', async () => {
   assert.match(res.stderr || res.stdout, /pack_stale|envpack_not_synced/);
 });
 
+await step('envpack build 自动纳入 distill.json 采集结果', async () => {
+  const distill = path.join(PACK_HOME, 'packs', 'default', 'distill.json');
+  fs.mkdirSync(path.dirname(distill), { recursive: true });
+  fs.writeFileSync(distill, JSON.stringify({
+    schema: 'e10-distill/1', workflows: [{ name: '请假申请', id: '1001' }],
+    menus: ['待办流程', '提交申请'], version: '10.0.2501.01',
+  }));
+  const res = await packCli(['envpack', 'build', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  const pack = JSON.parse(fs.readFileSync(data.file, 'utf8'));
+  assert.equal(pack.workflows.length, 1);
+  assert.equal(pack.menus.length, 2);
+  assert.equal(pack.workflowsSource, 'distill.json');
+  assert.equal(pack.oaVersion, '10.0.2501.01');
+  fs.unlinkSync(distill);
+});
+
 await step('envpack set-session 保存门户会话且不回显明文', async () => {
   const res = await packCli(['envpack', 'set-session', '--eteamsid', 'PCACCOUNT_test-token-123456', '--json']);
   assert.equal(res.code, 0, res.stderr);

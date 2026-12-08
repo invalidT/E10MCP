@@ -171,7 +171,7 @@ e10 --is-connector true auth login --agent_type workbuddy
 | --- | --- |
 | `e10 envpack init --app-id <A> --obj-id <O> --form-id <F> --field-version <V> --field-data <D> [--layout-id L] [--tenant-key T] [--userid U]` | 配置仓库坐标（一次性；ID 从表单设计器/表单管理页获取，见 endpoints.md）。userid 为管理员用户 ID，sync 读取数据时必填 |
 | `e10 envpack set-session --eteamsid <值>` | 管理员保存门户会话到本地 `~/.e10-mcp/envpack/<profile>.session.json`（0600，不回显明文、不进包）。供 `publish` 使用；也可每次用 `--eteamsid` 临时传入 |
-| `e10 envpack distill [--wfp-code <code>] [--workflows-file <json>]` | 采集当前环境能力（可建流程等），结果写 `packs/<profile>/distill.json` |
+| `e10 envpack distill [--userid U]` | **全自动采集**：用已保存的门户会话抓取可建流程、应用菜单、系统版本、授权模块，结果写 `packs/<profile>/distill.json`。无需 wfpCode、无需客户准备文件 |
 | `e10 envpack build [--version v] [--include key=path] [--workflows <json>] [--oa-version v]` | 生成 pack JSON（含版本号、sha256、内嵌任意文本文件内容），落地 `packs/<profile>/` |
 | `e10 envpack publish [--file <pack.json>]` | 把 pack 写入 E10 仓库表（form/core/saveFormData），版本 +1 |
 | `e10 envpack sync [--version v] [--userid U]` | 从仓库读取最新 pack，校验并落地为本地 `current.json`（同样走门户会话：`--eteamsid` 或 set-session 保存的值） |
@@ -189,9 +189,9 @@ e10 --is-connector true auth login --agent_type workbuddy
 e10 envpack init --app-id 1346516513991978721 --obj-id 1346517915685732354 \
   --form-id 1346517915685732357 --field-version 1346517988742119441 \
   --field-data 1346517988742119442 --tenant-key tqrw3isc07
-e10 envpack distill --workflows-file workflows.json
-e10 envpack build --include workflow-skill=skills/e10-workflow/SKILL.md --workflows packs/default/distill-workflows.json
-e10 envpack publish --json
+e10 envpack distill --json                          # 自动采集：流程/菜单/版本/授权模块
+e10 envpack build --include workflow-skill=skills/e10-workflow/SKILL.md --json
+e10 envpack publish --json                          # 自动纳入 distill.json，客户零操作
 ```
 使用者：`e10 envpack sync` 后即可调用；每次管理员发布新版本后必须重新 sync。
 

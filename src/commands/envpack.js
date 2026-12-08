@@ -132,10 +132,22 @@ function build(positional, flags) {
     pack.files[key] = fs.readFileSync(abs, 'utf8');
   }
 
-  // --workflows <file>：可建流程清单（JSON 数组）
+  // 可建流程：显式 --workflows > 自动读取 distill.json（distill 的采集结果）
   const wfFile = flagStr(flags, 'workflows');
-  if (wfFile && fs.existsSync(path.resolve(wfFile))) {
-    pack.workflows = JSON.parse(fs.readFileSync(path.resolve(wfFile), 'utf8'));
+  const distillFile = path.join(packsDir(profileName), 'distill.json');
+  const autoWf = !wfFile && fs.existsSync(distillFile);
+  const useFile = wfFile || (autoWf ? distillFile : null);
+  if (useFile && fs.existsSync(path.resolve(useFile))) {
+    const collected = JSON.parse(fs.readFileSync(path.resolve(useFile), 'utf8'));
+    // distill.json 是采集结果对象（含 workflows 字段），兼容纯数组文件
+    pack.workflows = Array.isArray(collected) ? collected : (collected.workflows || []);
+    if (!Array.isArray(collected)) {
+      pack.menus = collected.menus || [];
+      pack.licenseModules = collected.licenseModules || [];
+      if (collected.version) pack.oaVersion = collected.version;
+      pack.collectedAt = collected.collectedAt;
+    }
+    pack.workflowsSource = autoWf ? 'distill.json' : path.resolve(useFile);
   }
 
   const { sha256: _old, ...rest } = pack;
@@ -235,7 +247,7 @@ async function publish(positional, flags) {
   const dir = packsDir(profileName);
   let packFile = flagStr(flags, 'file');
   if (!packFile) {
-    const files = fs.readdirSync(dir).filter((f) => /^pack-.*\.json$/.test(f)).sort();
+    const files = fs.readdirSync(dir).filter((f) => /^pack-\d{8}\.\d{6}\.json$/.test(f)).sort();
     if (!files.length) throw new E10Error('pack', 'envpack_no_pack', '没有可发布的环境包，请先 e10 envpack build');
     packFile = path.join(dir, files[files.length - 1]);
   }
@@ -389,42 +401,112 @@ function assertReady(profileName, flags) {
 }
 
 /**
- * distill：从当前环境采集能力，写入 pack 的 workflows/接口探活结果。
- * 通过 catalog 的开放平台接口采集（workflow.creatable 等），需要 profile 已登录。
- * 采集结果落地为 JSON 文件，供 build --workflows / --include 纳入。
+ * distill：从当前环境**自动**采集能力，写入环境包原料文件。
+ * 全部走门户会话（eteamsid header，来自 set-session 或 --eteamsid），
+ * 不依赖开放平台 token、不需要 wfpCode、不需要客户手工准备文件。
+ *
+ * 采集项：
+ *   1. 可建流程（getNewFlowListData，实测 100 条）
+ *   2. 应用菜单（allMenus）
+ *   3. 系统版本（moduleversion.json）
+ *   4. 授权模块（queryLicenseModulesInfo）
+ * 采集结果落地 packs/<profile>/distill.json，build 可 --workflows 直接引用。
  */
 async function distill(positional, flags) {
   const profileName = flagStr(flags, 'profile');
   const profile = store.getProfile(profileName) || {};
-  const client = new OpenApiClient(profile);
-  const catalog = require('../../catalog/catalog.json');
-  const wfpCode = flagStr(flags, 'wfp-code');
-  const collected = { collectedAt: new Date().toISOString(), baseUrl: profile.baseUrl || '', workflows: [], errors: [] };
+  const repo = loadRepo(profileName) || {};
+  const baseUrl = String(profile.baseUrl || '').replace(/\/+$/, '');
+  if (!baseUrl) throw new E10Error('pack', 'envpack_baseurl_missing', 'profile 缺少 baseUrl');
 
-  // 可建流程：优先开放平台接口 workflow.creatable（需 wfpCode）
-  if (wfpCode) {
-    try {
-      const op = catalog.operations.find((o) => o.id === 'workflow.creatable');
-      const r = await client.call(op, { wfpCode });
-      collected.workflows = (r && r.data && (r.data.dataList || r.data.list)) || r.data || [];
-    } catch (e) {
-      collected.errors.push({ step: 'workflow.creatable', error: String(e.message || e).slice(0, 200) });
+  // 门户会话 headers（复用已保存的 eteamsid）
+  const headers = await portalHeaders(profile, { formId: repo.formId || '' }, flags, profileName);
+  const tk = tenantKey(profile, flags) || repo.tenantKey || '';
+  const uid = flagStr(flags, 'userid') || profile.userid || repo.userid || '';
+
+  const collected = {
+    schema: 'e10-distill/1',
+    collectedAt: new Date().toISOString(),
+    baseUrl, tenantKey: tk, userid: uid,
+    workflows: [], menus: [], version: '', licenseModules: [],
+    errors: [],
+  };
+
+  async function fetchJson(path, opts = {}) {
+    const url = `${baseUrl}${path}`;
+    const rsp = await fetch(url, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      credentials: 'include',
+      signal: AbortSignal.timeout(flagInt(flags, 'timeout', 20000)),
+    });
+    const text = await rsp.text();
+    try { return JSON.parse(text); } catch { return { raw: text.slice(0, 300) }; }
+  }
+
+  // 1. 可建流程（核心能力）
+  try {
+    const j = await fetchJson('/api/workflow/list/newflow/getNewFlowListData', {
+      method: 'POST',
+      body: { wfpBelongTypeCode: '1', loadOfsFlow: 1, clientCtrl: 1 },
+    });
+    const arr = (j.data && j.data.listData) || [];
+    collected.workflows = arr.map((w) => ({
+      name: w.workflowname, id: w.workflowid, type: w.type, canCreate: w.curAccountCreateAble,
+    }));
+    collected.categories = j.data && j.data.newFlowITreeData ? j.data.newFlowITreeData : [];
+  } catch (e) { collected.errors.push({ step: 'workflows', error: String(e.message || e).slice(0, 200) }); }
+
+  // 2. 应用菜单（workflow 应用）
+  try {
+    const j = await fetchJson('/api/cusapp/app/allMenus?appId=workflow&terminalType=PC&isInitStore=false');
+    const menus = [];
+    const walk = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      const t = n.menuName || n.showName || '';
+      if (t && t.length < 20) menus.push(t);
+      Object.values(n).forEach((v) => { if (typeof v === 'object') walk(v); });
+    };
+    walk(j);
+    collected.menus = [...new Set(menus)];
+  } catch (e) { collected.errors.push({ step: 'menus', error: String(e.message || e).slice(0, 200) }); }
+
+  // 3. 系统版本：moduleversion.json 是文件哈希映射，提取 e-cology 版本串而非整段 JSON
+  try {
+    const j = await fetchJson('/build/moduleversion.json');
+    let v = '';
+    if (typeof j === 'string') v = j;
+    else if (j && typeof j === 'object') {
+      // 常见形态：{"version":"10.0.2501.01"} 或从 key 里找版本号
+      v = j.version || j.moduleVersion || '';
+      if (!v) {
+        const keys = Object.keys(j);
+        const hit = keys.find((k) => /\d+\.\d+\.\d+/.test(k) || /\d+\.\d+\.\d+/.test(String(j[k])));
+        v = hit ? (String(j[hit]).match(/\d+\.\d+\.\d+(?:\.\d+)?/) || [hit])[0] : `modules:${keys.length}`;
+      }
     }
-  } else {
-    collected.errors.push({ step: 'workflow.creatable', error: '未提供 --wfp-code；可用门户抓包的 getNewFlowListData 结果离线导入' });
-  }
+    collected.version = String(v).slice(0, 40);
+  } catch (e) { collected.errors.push({ step: 'version', error: String(e.message || e).slice(0, 120) }); }
 
-  // 离线导入：--workflows-file <json> 直接用外部采集结果（如浏览器抓包所得 88 条）
-  const wfFile = flagStr(flags, 'workflows-file');
-  if (wfFile && fs.existsSync(path.resolve(wfFile))) {
-    collected.workflows = JSON.parse(fs.readFileSync(path.resolve(wfFile), 'utf8'));
-    collected.workflowsSource = path.resolve(wfFile);
-  }
+  // 4. 授权模块
+  try {
+    const j = await fetchJson('/api/baseserver/queryLicenseModulesInfo');
+    const mods = (j.data && (j.data.modules || j.data.moduleList)) || j.modules || [];
+    collected.licenseModules = Array.isArray(mods) ? mods.slice(0, 50) : [];
+  } catch (e) { collected.errors.push({ step: 'licenseModules', error: String(e.message || e).slice(0, 120) }); }
 
   const dir = packsDir(profileName);
   const file = path.join(dir, 'distill.json');
   fs.writeFileSync(file, JSON.stringify(collected, null, 2));
-  json({ ok: true, file, workflows: Array.isArray(collected.workflows) ? collected.workflows.length : 0, errors: collected.errors });
+  json({
+    ok: true, file,
+    workflows: collected.workflows.length,
+    menus: collected.menus.length,
+    version: collected.version,
+    errors: collected.errors,
+  });
 }
 
 async function run(positional, flags) {
