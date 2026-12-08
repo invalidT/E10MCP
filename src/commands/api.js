@@ -10,6 +10,7 @@ const { E10Error } = require('../errors');
 const catalog = require('../catalog');
 const store = require('../config');
 const { out, json, table, printResult } = require('../output');
+const envpack = require('./envpack');
 const { flagStr, flagBool, flagInt } = require('../args');
 const { OpenApiClient } = require('../client');
 const confirm = require('./confirm');
@@ -189,6 +190,7 @@ function isWriteOperation(op) {
  * e10 api prepare <id> —— 生成写操作的预览与 continuation，不发送真实请求。
  */
 async function prepare(positional, flags) {
+  envpack.assertReady(flagStr(flags, 'profile'), flags);
   const op = catalog.resolve(positional[0]);
   const input = readInput(flags);
   const ctx = resolveContext(flags);
@@ -234,6 +236,7 @@ async function prepare(positional, flags) {
  * e10 api apply --continuation <token> --yes —— 校验后执行真实调用。
  */
 async function apply(positional, flags) {
+  envpack.assertReady(flagStr(flags, 'profile'), flags);
   if (!flagBool(flags, 'yes')) {
     throw new E10Error('usage', 'confirmation_required', '写操作需要 --yes 显式确认', {
       hint: '先执行 e10 api prepare 查看 preview，确认后再带 continuation 与 --yes 执行',
@@ -290,6 +293,7 @@ function emitResult(result, flags, { extra = {} } = {}) {
 }
 
 async function call(positional, flags) {
+  envpack.assertReady(flagStr(flags, 'profile'), flags);
   // 写操作必须走 prepare → apply，不允许直接调用
   const ref = positional[0];
   const op = catalog.resolve(ref);

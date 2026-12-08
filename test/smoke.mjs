@@ -288,6 +288,33 @@ await step('envpack verify 未 sync 时拒绝', async () => {
   assert.match(res.stderr || res.stdout, /pack_stale|envpack_not_synced/);
 });
 
+await step('版本闸门：配置仓库但未 sync 时禁止 api call', async () => {
+  const res = await packCli(['api', 'call', 'workflow.todo', '--json']);
+  assert.notEqual(res.code, 0);
+  assert.match(res.stderr || res.stdout, /pack_stale/);
+});
+
+await step('版本闸门：未 sync 时禁止业务快捷命令', async () => {
+  const res = await packCli(['workflow', 'todo', '--json']);
+  assert.notEqual(res.code, 0);
+  assert.match(res.stderr || res.stdout, /pack_stale/);
+});
+
+await step('版本闸门：--skip-pack-gate 可放行（调试）', async () => {
+  const script = path.join(ROOT, 'src', 'commands', 'envpack.js');
+  const code = `const e=require(${JSON.stringify(script)}); if(!e.assertReady('default',{'skip-pack-gate':true})) process.exit(0); process.exit(1);`;
+  const { stdout } = await execFileAsync(process.execPath, ['-e', code], { env: packEnv, cwd: ROOT });
+  assert.equal(stdout, '');
+});
+
+await step('版本闸门：未配置仓库的用户不受影响', async () => {
+  const freshHome = fs.mkdtempSync(path.join(os.tmpdir(), 'e10-nogate-'));
+  const freshEnv = { ...env, E10_MCP_HOME: freshHome };
+  const { stdout } = await execFileAsync(process.execPath, [BIN, 'envpack', 'info', '--json'], { env: freshEnv, cwd: ROOT });
+  const data = JSON.parse(stdout);
+  assert.equal(data.repo, null);
+});
+
 /* ------------------------------ 授权网关 ------------------------------ */
 const gatewayPort = 17690 + Math.floor(Math.random() * 40);
 let gatewayProc;

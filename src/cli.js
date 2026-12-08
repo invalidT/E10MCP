@@ -20,6 +20,7 @@ const HELP = `
                          缺省补 https://；环境名按域名自动生成，多套 OA 自动并存
   --profile <名称>       显式指定环境（可选）
   --is-connector true    连接器模式：只输出授权地址并阻塞等待，由调用方打开页面
+  --skip-pack-gate       跳过环境包版本闸门（仅调试用；生产勿用）
 
 配置
   config init            创建/覆盖 profile（--base-url --app-key --app-secret --corpid）

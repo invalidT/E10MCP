@@ -177,7 +177,9 @@ e10 --is-connector true auth login --agent_type workbuddy
 | `e10 envpack verify` | 校验本地当前包完整性（sha256） |
 | `e10 envpack info` | 查看仓库配置与本地包状态 |
 
-**版本闸门**：未 `sync` 或本地包缺失时，受保护的调用会被拒绝（`pack_stale`），必须先下发。
+**版本闸门**：配置仓库后，所有 `api call|prepare|apply` 与业务快捷命令（org/workflow/form 等）
+调用前会检查本地包：未 `sync` 或包缺失则拒绝（`pack_stale`），必须先下发。
+**未配置仓库的用户不受影响**（不启用环境包即可照常使用）。`--skip-pack-gate` 仅调试用，生产勿用。
 **红线**：`build` 会扫描包内是否含凭据（access_token/app_secret/eteamsid 等赋值），命中即拒绝生成。
 `--include key=path` 可纳入 CLI、py、doc、markdown 等任意文本文件；二进制大文件暂不支持（用文本/JSON 表达）。
 

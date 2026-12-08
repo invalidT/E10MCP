@@ -334,11 +334,21 @@ function verify(positional, flags) {
   });
 }
 
-/** 版本闸门：CLI 调用前检查本地包是否就绪（供其它命令调用） */
-function assertReady(profileName) {
+/**
+ * 版本闸门：CLI 调用前检查本地包是否就绪（供 api / 业务命令调用）。
+ * 仅当该 profile 配置了 envpack 仓库时才强制；未启用环境包的用户不受影响。
+ * --skip-pack-gate 为调试开关，不写入 profile。
+ */
+function assertReady(profileName, flags) {
+  if (flags && flagBool(flags, 'skip-pack-gate')) return null;
+  const repo = loadRepo(profileName);
+  if (!repo) return null; // 未启用环境包
+
   const curFile = path.join(packsDir(profileName), 'current.json');
   if (!fs.existsSync(curFile)) {
-    throw new E10Error('pack', 'pack_stale', '未下发环境包，禁止调用。请先执行 e10 envpack sync');
+    throw new E10Error('pack', 'pack_stale', '环境包未下发，禁止调用。请先执行 e10 envpack sync', {
+      hint: '管理员发布新能力后，使用者必须 e10 envpack sync 后才能调用',
+    });
   }
   const cur = JSON.parse(fs.readFileSync(curFile, 'utf8'));
   if (!fs.existsSync(cur.file)) {

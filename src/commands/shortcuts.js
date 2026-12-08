@@ -12,6 +12,7 @@ const catalog = require('../catalog');
 const store = require('../config');
 const { out, json, printResult } = require('../output');
 const renderer = require('../render');
+const envpack = require('./envpack');
 const { flagStr, flagBool, flagInt } = require('../args');
 const { parsePairs } = require('./api');
 const { OpenApiClient } = require('../client');
@@ -291,6 +292,7 @@ function applyPaging(spec, op, input, flags) {
 }
 
 async function run(name, positional, flags) {
+  envpack.assertReady(flagStr(flags, 'profile'), flags);
   const spec = find(name);
   const op = catalog.resolve(spec.op);
   const profile = store.getProfile(flagStr(flags, 'profile'));
