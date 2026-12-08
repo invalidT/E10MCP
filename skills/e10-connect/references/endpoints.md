@@ -133,6 +133,16 @@ GET /api/ec/dev/auth/app/list
 `saveFormData` 的 datajson 内部结构（header/mainTable/datas 的确切 schema）尚未探明，
 报错会逐层提示缺失参数；下次在**运行态视图页**新建一条数据并抓包即可一次拿到。
 
+**自建字段用数字 fieldId（重要）**：getFields 返回的自建字段 `fieldId` 是数字串
+（实测 `1346517988742119441`→dataversion、`...442`→datajson），不是字段名。
+写数据时行对象必须用数字 fieldId 作 key，用字段名会报"参数异常"。
+另：前端 JS 里数据集入口用 `mainTableData: []` / `detailTableData: {}`，
+可能暗示 datajson 相关结构，但尚未在 dataset 接口上验证。
+
+**运行态页面的访问条件**：viewport URL 必须带全 `menuName`/`urlPageTitle`/`selectedId`
+参数（照抄浏览器地址栏），缺参数会导致"应用不存在"。即便如此该环境仍偶发失败，
+属环境问题；需要写入 schema 时优先在客户自己的浏览器里抓包。
+
 **catalog 与实际的差异（必须记住）**：catalog 中 eBuilder 接口参数只列了
 `access_token/userid/datajson`，**实际还必须传 tenantKey**；datajson 的内部结构
 （header 等）文档完全没有，只能实测反推。这是 catalog 作为"基线底板"的典型局限，
