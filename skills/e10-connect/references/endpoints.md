@@ -119,6 +119,20 @@ GET /api/ec/dev/auth/app/list
 自建字段（如 dataversion/datajson）若在建表后未保存/发布则查不到——
 遇到这种情况先让管理员在表单设计器里保存并发布，再重查。
 
+**三个 ID 的区别（踩坑根源，务必区分）**——以实测 EnvPack 为例：
+
+| ID 类型 | 实测值 | 从哪拿 | 用途 |
+| --- | --- | --- | --- |
+| appId | `1346516511399198721` | 应用 build URL | 应用标识 |
+| **表单模型 ID（objId）** | `1346517915685732354` | 表单管理页「表单模型ID」，或 `/sp/ebdapp/detail/<appId>/form/base/<id>` | **数据集接口 getFields/getAllData 的 objId 用这个** |
+| 表单实例/设计器 ID | `1346517915685732357` | formbuilder URL | 表单设计器，别传给数据集接口 |
+
+传错 ID 会报 `应用不存在` / `表单不存在`。**逐位核对，位数不同就是错的值**。
+实测：`getAllData` 用表单模型 ID + `{userid, tenantKey, datajson:{header:{objId,tenantKey,userid}}}`
+返回 `{"code":"0","msg":"success","data":{"datas":[]}}`，读取链路验证通过。
+`saveFormData` 的 datajson 内部结构（header/mainTable/datas 的确切 schema）尚未探明，
+报错会逐层提示缺失参数；下次在**运行态视图页**新建一条数据并抓包即可一次拿到。
+
 **catalog 与实际的差异（必须记住）**：catalog 中 eBuilder 接口参数只列了
 `access_token/userid/datajson`，**实际还必须传 tenantKey**；datajson 的内部结构
 （header 等）文档完全没有，只能实测反推。这是 catalog 作为"基线底板"的典型局限，
