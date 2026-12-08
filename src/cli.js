@@ -78,8 +78,10 @@ const HELP = `
                          环境包：按真实 E10 沉淀能力、版本化下发（未 sync 禁止调用）
   portal call <path> [--method POST] [--body '<json>'] [--ebbusinessid id]
                          门户会话通道：普通用户登录即可调用内部接口，无需 app 凭据
-  portal create-workflow --workflow-id <id> --userid <id> [--request-name 标题] [--yes]
-                         用门户会话创建流程（默认预览，--yes 才真实创建）
+  portal create-workflow --workflow-id <id> --userid <id> [--request-name 标题] [--form-data '<json>'] [--yes]
+                         用门户会话创建流程（默认预览；--yes 后 draft=草稿 / submit=提交）
+  portal submit-workflow --request-id <id> --userid <id> [--form-data '<json>'] [--yes]
+                         补表单内容并提交流转（默认预览，--yes 才真实提交）
   doctor                 环境与连通性自检
   mcp                    以 MCP Server 方式运行（stdio）
   help                   显示帮助

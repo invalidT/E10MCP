@@ -125,6 +125,23 @@ const TOOLS = [
       required: ['workflowId', 'userid'],
     },
   },
+  {
+    name: 'e10_portal_submit_workflow',
+    description:
+      '补表单内容并提交流转（配合 e10_portal_create_workflow 的草稿）。默认只预览；传 confirm=true 才真实提交，流程将流转到下一节点，不可撤销。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        requestId: { type: 'string', description: '流程实例 ID（create 返回的 requestId）' },
+        userid: { type: 'string', description: '发起人 userid' },
+        formData: { type: 'object', description: '表单字段值，键为字段 id' },
+        remark: { type: 'string', description: '签字意见（可选）' },
+        confirm: { type: 'boolean', description: 'false=仅预览（默认）；true=真实提交' },
+        profile: { type: 'string' },
+      },
+      required: ['requestId', 'userid'],
+    },
+  },
 ];
 
 async function callTool(name, args = {}) {
@@ -229,7 +246,20 @@ async function callTool(name, args = {}) {
         __quiet: true,
       };
       const result = await portal.createWorkflow([], flags);
-      return flags.__result || result;
+      return result || { ok: false, error: 'create 未返回结果' };
+    }
+    case 'e10_portal_submit_workflow': {
+      const flags = {
+        'request-id': args.requestId,
+        userid: args.userid,
+        'form-data': args.formData ? JSON.stringify(args.formData) : '',
+        remark: args.remark || '',
+        yes: args.confirm === true,
+        profile: args.profile,
+        __quiet: true,
+      };
+      const submitResult = await portal.submitWorkflow([], flags);
+      return submitResult || { ok: false, error: 'submit 未返回结果' };
     }
     case 'e10_api_call': {
       // 版本闸门：配置了仓库但未 sync 时拒绝（MCP 通道同样强制）

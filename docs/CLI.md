@@ -203,13 +203,22 @@ e10 envpack publish --json                          # 自动纳入 distill.json�
 | 命令 | 说明 |
 | --- | --- |
 | `e10 portal call <path> [--method POST] [--body '<json>'] [--ebbusinessid id] [--header k=v]` | 直接调用门户接口，返回 `{ok,status,path,data}` |
-| `e10 portal create-workflow --workflow-id <id> --userid <id> [--request-name 标题] [--yes]` | 创建流程。默认预览（返回 request 不发送）；加 `--yes` 才真实创建 |
+| `e10 portal create-workflow --workflow-id <id> --userid <id> [--request-name 标题] [--form-data '<json>'] [--action draft\|submit] [--yes]` | 创建流程。默认预览（返回 request 与 nextSteps，不发送）；`--yes` 才真实创建，`draft`=草稿、`submit`=直接提交 |
+| `e10 portal submit-workflow --request-id <id> --userid <id> [--form-data '<json>'] [--remark 意见] [--yes]` | 补表单内容并提交流转。默认预览；`--yes` 才真实提交 |
 
 会话来源：`--eteamsid` > `envpack set-session` 保存的值 > profile.eteamsid。**ETEAMSID 永不回显、不进日志**。
 MCP 对应工具 `e10_portal_create_workflow`（`confirm=true` 才真实创建）。
 
-实测：普通用户刘君（userid `1277502992555188226`）通过 MCP 创建"请假申请"流程成功，
-返回 requestId `1346541404870262784`，全程未使用任何 app 凭据。
+**两段式（官方模式，别跳步）**：先 `create-workflow --action draft` 建草稿（停在发起节点，
+只是空壳），再 `submit-workflow --form-data` 补必填并提交流转。
+- 提交时若必填缺失，接口返回 `errcode 1200306`，工具会解析出 `missingFields` 并报
+  `NEEDS_INPUT`，**流程不会流转**——按 `nextStep` 补 `--form-data` 后重试。
+- **创建草稿后必须提示用户继续填内容并提交**，不能只报"创建成功"。
+
+实测：普通用户刘君（userid `1277502992555188226`）通过 MCP 创建"请假申请"草稿
+（requestId `1346541404870262784`），再用 `submit-workflow --yes` 提交被阻断，
+系统明确返回必填缺失【请假时间】【请假类型】，工具解析成 `missingFields` 提示用户补值。
+全程未使用任何 app 凭据。
 
 ## 8. 其它
 
