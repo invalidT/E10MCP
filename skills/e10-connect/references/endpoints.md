@@ -97,6 +97,33 @@ GET /api/ec/dev/auth/app/list
 入参原文、取数位置——下次遇到同类环境直接查表调用，不再现场摸索。
 若当前环境版本不同，仍按上面"新版 E10"小节的方法监听 XHR 反推，再回写。
 
+## eBuilder 建模应用（环境包仓库，实测 2026-12-08）
+
+环境包仓库载体 = 一个专用 eBuilder 空应用（如 `EnvPack`）+ 一张数据表。
+应用与表单的 ID 从表单设计器 URL 获取（逐位精确抄录，位数不同会报"应用不存在"）：
+
+```
+/sp/ebdform/formbuilder/<formId>?appId=<appId>&formType=create
+```
+
+实测有效接口（本环境 tenantKey=`tqrw3isc07`）：
+
+| 用途 | 路径 | 实测可用入参 | 关键发现 |
+| --- | --- | --- | --- |
+| 应用详情 | `GET /api/bs/ebuilder/app/info?id=<appId>` | 仅 id | 返回 name/creator/tenantKey/docDirId |
+| 字段列表 | `POST /api/ebuilder/form/dataset/v1/getFields` | `{"objId":"<formId>","tenantKey":"<tk>"}` | **tenantKey 必填**（catalog 未标注）；**不要加 isReturnDetail**，加了反而报"参数错误"；返回 `data.mainFields` |
+| 查数据 | `POST /api/ebuilder/form/dataset/v1/getAllData` | `{"datajson":{"header":{...},"tenantKey":...}}` | datajson 内需 `header`；catalog 只写 Object 无结构，需按此格式探 |
+| 写数据 | `POST /api/ebuilder/form/dataset/v1/saveFormData` | `{"datajson":{...}}` | 同上 |
+
+**注意**：getFields 可能只返回系统默认字段（name/creator/create_time/id 等），
+自建字段（如 dataversion/datajson）若在建表后未保存/发布则查不到——
+遇到这种情况先让管理员在表单设计器里保存并发布，再重查。
+
+**catalog 与实际的差异（必须记住）**：catalog 中 eBuilder 接口参数只列了
+`access_token/userid/datajson`，**实际还必须传 tenantKey**；datajson 的内部结构
+（header 等）文档完全没有，只能实测反推。这是 catalog 作为"基线底板"的典型局限，
+印证了 ENV-PACK.md 里"环境包才是当前环境真值"的判断。
+
 ## 降级说明
 
 若所有凭据路径都失败（例如应用列表接口在当前版本不存在）：
