@@ -76,6 +76,10 @@ const HELP = `
   memory get|set|extract 业务语义记忆（按 profile 隔离）
   envpack init|set-session|distill|build|publish|sync|verify|info
                          环境包：按真实 E10 沉淀能力、版本化下发（未 sync 禁止调用）
+  portal call <path> [--method POST] [--body '<json>'] [--ebbusinessid id]
+                         门户会话通道：普通用户登录即可调用内部接口，无需 app 凭据
+  portal create-workflow --workflow-id <id> --userid <id> [--request-name 标题] [--yes]
+                         用门户会话创建流程（默认预览，--yes 才真实创建）
   doctor                 环境与连通性自检
   mcp                    以 MCP Server 方式运行（stdio）
   help                   显示帮助
@@ -185,6 +189,10 @@ async function dispatch(argv) {
     case 'envpack': {
       const envpackCmd = require('./commands/envpack');
       return envpackCmd.run(positional.slice(1), flags);
+    }
+    case 'portal': {
+      const portalCmd = require('./commands/portal');
+      return portalCmd.run(positional.slice(1), flags);
     }
     case 'doctor': {
       const { doctor } = require('./commands/doctor');

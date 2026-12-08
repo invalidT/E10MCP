@@ -18,6 +18,7 @@ const { OpenApiClient } = require('../client');
 const { E10Auth } = require('../client/e10auth');
 const { E9Auth } = require('../client/e9auth');
 const envpack = require('../commands/envpack');
+const portal = require('../commands/portal');
 const pkg = require('../../package.json');
 
 const PROTOCOL_VERSION = '2024-11-05';
@@ -106,6 +107,22 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { profile: { type: 'string' }, eteamsid: { type: 'string' } },
+    },
+  },
+  {
+    name: 'e10_portal_create_workflow',
+    description:
+      '用浏览器登录态（普通用户即可，无需 app 凭据）创建流程。默认只返回 preview 不执行；确认无误后传 confirm=true 才真实创建。写操作不可撤销，必须先向用户复述目标并确认。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workflowId: { type: 'string', description: '工作流 ID（可用 e10_envpack_status 的采集数据或门户可建流程列表获取）' },
+        userid: { type: 'string', description: '发起人 userid（普通用户自己的 userid）' },
+        requestName: { type: 'string', description: '流程标题（可选，不传用系统默认标题）' },
+        confirm: { type: 'boolean', description: 'false=仅预览（默认）；true=真实创建' },
+        profile: { type: 'string' },
+      },
+      required: ['workflowId', 'userid'],
     },
   },
 ];
@@ -201,6 +218,18 @@ async function callTool(name, args = {}) {
       const flags = { ...args, __quiet: true };
       await envpack.sync([], flags);
       return flags.__result || { ok: false, error: 'sync 未返回结果' };
+    }
+    case 'e10_portal_create_workflow': {
+      const flags = {
+        'workflow-id': args.workflowId,
+        userid: args.userid,
+        'request-name': args.requestName || '',
+        yes: args.confirm === true,
+        profile: args.profile,
+        __quiet: true,
+      };
+      const result = await portal.createWorkflow([], flags);
+      return flags.__result || result;
     }
     case 'e10_api_call': {
       // 版本闸门：配置了仓库但未 sync 时拒绝（MCP 通道同样强制）

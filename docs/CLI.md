@@ -195,7 +195,23 @@ e10 envpack publish --json                          # 自动纳入 distill.json�
 ```
 使用者：`e10 envpack sync` 后即可调用；每次管理员发布新版本后必须重新 sync。
 
-## 7. 其它
+## 7. 门户会话通道 `e10 portal`（普通用户，无需 app 凭据）
+
+开放平台接口（`e10 api`）必须 corpid/app_key；但**普通用户往往没有这些凭据**。
+`portal` 走浏览器登录态（ETEAMSID）直接调用新版 E10 的 `/api/*` 门户接口，无需应用凭据。
+
+| 命令 | 说明 |
+| --- | --- |
+| `e10 portal call <path> [--method POST] [--body '<json>'] [--ebbusinessid id] [--header k=v]` | 直接调用门户接口，返回 `{ok,status,path,data}` |
+| `e10 portal create-workflow --workflow-id <id> --userid <id> [--request-name 标题] [--yes]` | 创建流程。默认预览（返回 request 不发送）；加 `--yes` 才真实创建 |
+
+会话来源：`--eteamsid` > `envpack set-session` 保存的值 > profile.eteamsid。**ETEAMSID 永不回显、不进日志**。
+MCP 对应工具 `e10_portal_create_workflow`（`confirm=true` 才真实创建）。
+
+实测：普通用户刘君（userid `1277502992555188226`）通过 MCP 创建"请假申请"流程成功，
+返回 requestId `1346541404870262784`，全程未使用任何 app 凭据。
+
+## 8. 其它
 
 | 命令 | 说明 |
 | --- | --- |
@@ -203,7 +219,7 @@ e10 envpack publish --json                          # 自动纳入 distill.json�
 | `e10 mcp` | 以 MCP Server（stdio）运行 |
 | `e10 help` / `e10 --version` | 帮助 / 版本（含接口目录版本与数量） |
 
-## 8. 退出码
+## 9. 退出码
 
 | 码 | type | 含义 |
 | --- | --- | --- |
@@ -215,7 +231,7 @@ e10 envpack publish --json                          # 自动纳入 distill.json�
 | 5 | api | 开放平台返回 errcode≠0 |
 | 6 | network | 连接/超时/证书 |
 
-## 9. 环境变量
+## 10. 环境变量
 
 | 变量 | 作用 |
 | --- | --- |

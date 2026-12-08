@@ -306,6 +306,26 @@ await step('envpack build 自动纳入 distill.json 采集结果', async () => {
   fs.unlinkSync(distill);
 });
 
+await step('portal create-workflow 默认只预览，不真实创建', async () => {
+  const res = await packCli(['portal', 'create-workflow', '--workflow-id', 'WF1', '--userid', 'U1', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  assert.equal(data.preview, true);
+  assert.equal(data.request.method, 'POST');
+  assert.equal(data.request.body.workflowId, 'WF1');
+});
+
+await step('portal call 缺少会话时给出明确错误', async () => {
+  const freshHome = fs.mkdtempSync(path.join(os.tmpdir(), 'e10-portal-'));
+  const freshEnv = { ...env, E10_MCP_HOME: freshHome };
+  await execFileAsync(process.execPath, [BIN, 'config', 'init', '--base-url', mock.url, '--json'], { env: freshEnv, cwd: ROOT }).catch(() => {});
+  const r = await execFileAsync(process.execPath, [BIN, 'portal', 'call', '/api/workflow/todo', '--json'], {
+    env: freshEnv, cwd: ROOT,
+  }).catch((e) => e);
+  const text = String(r.stdout || '') + String(r.stderr || '');
+  assert.match(text, /portal_session_missing/);
+});
+
 await step('envpack set-session 保存门户会话且不回显明文', async () => {
   const res = await packCli(['envpack', 'set-session', '--eteamsid', 'PCACCOUNT_test-token-123456', '--json']);
   assert.equal(res.code, 0, res.stderr);
@@ -736,7 +756,7 @@ await step('MCP server 完成 initialize / tools/list / tools/call', async () =>
   const tools = await waitFor(2);
   assert.ok(tools.result.tools.length >= 9);
   const toolNames = tools.result.tools.map((t) => t.name);
-  for (const n of ['e10_envpack_status', 'e10_envpack_distill', 'e10_envpack_publish', 'e10_envpack_sync']) {
+  for (const n of ['e10_envpack_status', 'e10_envpack_distill', 'e10_envpack_publish', 'e10_envpack_sync', 'e10_portal_create_workflow']) {
     assert.ok(toolNames.includes(n), `MCP 应暴露 ${n}`);
   }
   const call = await waitFor(3);
