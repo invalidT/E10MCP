@@ -296,8 +296,12 @@ node install.mjs --force         # 覆盖更新
 工具：`e10_auth_status`、`e10_config_list`、`e10_api_search`、`e10_api_schema`、`e10_api_call`，
 以及环境包四件套：`e10_envpack_status`、`e10_envpack_distill`（管理员自动采集真实环境能力）、
 `e10_envpack_publish`（发布到 E10 仓库）、`e10_envpack_sync`（使用者下发）。
-另有 `e10_portal_create_workflow`：用浏览器登录态（普通用户即可，**无需 app 凭据**）创建流程，
-默认只预览，传 `confirm=true` 才真实创建。
+另有门户会话工具（普通用户即可，**无需 app 凭据**）：`e10_portal_create_workflow`（建草稿）、
+`e10_portal_submit_workflow`（补内容并流转）、`e10_portal_apply_workflow`（**一步到位发起并提交**，真机验证通过）。
+三者默认只预览，传 `confirm=true` 才真实执行。发起带表单内容的流程用 `e10_portal_apply_workflow`：
+`formData` 键为字段 id，浏览/选项类字段值用 `{"optionId":"...","content":"..."}`。
+示例（请假申请）：`workflowId=1029982704398671947`，
+`{"1029983039406120963":{"optionId":"4028054668827107257","content":"事假"},"1029983365806858251":"2026-12-21 09:00","1029983365806858252":"2026-12-21 18:00"}`。
 
 授权先执行一次 `e10 auth login`，MCP 复用同一份 `~/.e10-mcp` 配置。
 **版本闸门**：配置环境包仓库后，`e10_api_call` 在未 sync 时会拒绝调用（`pack_stale`），

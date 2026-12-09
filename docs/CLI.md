@@ -206,18 +206,28 @@ e10 envpack publish --json                          # 自动纳入 distill.json�
 | `e10 portal create-workflow --workflow-id <id> --userid <id> [--request-name 标题] [--form-data '<json>'] [--action draft\|submit] [--yes]` | 创建流程。默认预览（返回 request 与 nextSteps，不发送）；`--yes` 才真实创建，`draft`=草稿、`submit`=直接提交 |
 | `e10 portal submit-workflow --request-id <id> --userid <id> [--form-data '<json>'] [--remark 意见] [--yes]` | 补表单内容并提交流转。默认预览；`--yes` 才真实提交 |
 
+| `e10 portal apply-workflow --workflow-id <id> --userid <id> --form-data '<json>' [--request-name 标题] [--form-id id] [--layout-id id] [--yes]` | **一步到位发起并提交**（真机验证通过）。默认预览；`--yes` 才真实发起 |
+
 会话来源：`--eteamsid` > `envpack set-session` 保存的值 > profile.eteamsid。**ETEAMSID 永不回显、不进日志**。
-MCP 对应工具 `e10_portal_create_workflow`（`confirm=true` 才真实创建）。
+MCP 对应工具 `e10_portal_create_workflow`（建草稿）、`e10_portal_submit_workflow`（补内容流转）、
+`e10_portal_apply_workflow`（一步到位发起并提交，`confirm=true` 才真实执行）。
 
-**两段式（官方模式，别跳步）**：先 `create-workflow --action draft` 建草稿（停在发起节点，
-只是空壳），再 `submit-workflow --form-data` 补必填并提交流转。
-- 提交时若必填缺失，接口返回 `errcode 1200306`，工具会解析出 `missingFields` 并报
-  `NEEDS_INPUT`，**流程不会流转**——按 `nextStep` 补 `--form-data` 后重试。
-- **创建草稿后必须提示用户继续填内容并提交**，不能只报"创建成功"。
+**推荐 `apply-workflow`（一步到位）**：真机抓包验证，E10 前端真实发起流程走的是
+`loadBaseParam?isCreate=1`（预建 requestId + 返回 authStr/authSignatureStr/fixedNodeId）
+→ `form/core/saveFormData`（dataDetails 格式，dataStatus=submit）→ `flow/create`（提交，
+返回 `status:true` / `SUCCESS_RELOAD_CURRENT_PAGE` 即成功）。`apply-workflow` 封住了这条链路。
+`formData` 键为字段 id：文本/日期字段填字符串；浏览/选项字段填 `{"optionId":"..","content":".."}`。
+请假申请已知参数：formId `1029982704398671874`、layoutId `1029982704398671936`、
+请假类型字段 `1029983039406120963`（事假 optionId `4028054668827107257`）、
+请假时间起 `1029983365806858251` / 止 `1029983365806858252`。
 
-实测：普通用户刘君（userid `1277502992555188226`）通过 MCP 创建"请假申请"草稿
-（requestId `1346541404870262784`），再用 `submit-workflow --yes` 提交被阻断，
-系统明确返回必填缺失【请假时间】【请假类型】，工具解析成 `missingFields` 提示用户补值。
+**旧两段式（create + submit-workflow）保留但注意**：`doCreateRequest` 只建空壳草稿（停在
+START 节点）；`submitRequest` 只做必填校验阻断（errcode 1200306 → `NEEDS_INPUT`），
+并不真正流转。要真发起请用 `apply-workflow`，不要只报"创建成功"。
+
+实测：普通用户刘君（userid `1277502992555188226`）通过 MCP `apply-workflow` 一步发起
+"请假申请"（事假 + 指定日期）成功，requestId `1346918339781705729`，返回
+`CREATED_SUBMITTED` / `SUCCESS_RELOAD_CURRENT_PAGE`，表单内容校验完整。
 全程未使用任何 app 凭据。
 
 ## 8. 其它

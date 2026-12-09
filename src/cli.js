@@ -82,6 +82,8 @@ const HELP = `
                          用门户会话创建流程（默认预览；--yes 后 draft=草稿 / submit=提交）
   portal submit-workflow --request-id <id> --userid <id> [--form-data '<json>'] [--yes]
                          补表单内容并提交流转（默认预览，--yes 才真实提交）
+  portal apply-workflow --workflow-id <id> --userid <id> --form-data '<json>' [--request-name 标题] [--yes]
+                         一步到位发起并提交（预建→存字段→flow/create，真机验证通过）
   doctor                 环境与连通性自检
   mcp                    以 MCP Server 方式运行（stdio）
   help                   显示帮助

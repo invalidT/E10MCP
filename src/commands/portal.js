@@ -240,12 +240,175 @@ async function submitWorkflow(positional, flags) {
   return result;
 }
 
+/**
+ * 一步到位发起流程（真机验证通过的链路）：
+ *   1) loadBaseParam?isCreate=1 —— 服务端预建 requestId，并返回 authStr/authSignatureStr/fixedNodeId
+ *   2) saveFormData(form/core) —— 存表单字段（dataDetails 格式，dataStatus=submit）
+ *   3) flow/create —— 真正提交流转（status=true / SUCCESS_RELOAD_CURRENT_PAGE 即成功）
+ *
+ * 与早期 doCreateRequest + submitRequest 的区别：那条路会建"空壳草稿"且 submitRequest 只认门户会话的
+ * 必填阻断、不真正流转；真机前端实际走的是本函数这条链路。
+ *
+ * --form-data 格式：JSON 字符串，字段 id → 值。
+ *   文本/日期字段：  "<值>"
+ *   浏览/选项字段：  { optionId: "<选项ID>", content: "<显示名>" }（如请假类型）
+ */
+async function applyWorkflow(positional, flags) {
+  const previewOnly = !flagBool(flags, 'yes');
+  // 预览不依赖 profile/baseUrl/会话，profile 读取放到真实执行分支之后
+  let baseUrl = '';
+  let profileName = '';
+  let profile = {};
+
+  const workflowId = flagStr(flags, 'workflow-id') || positional[0];
+  const userid = flagStr(flags, 'userid');
+  if (!workflowId) throw new E10Error('usage', 'workflow_id_required', '请提供 --workflow-id <流程ID>');
+  if (!userid) throw new E10Error('usage', 'userid_required', '请提供 --userid <操作人ID>');
+  const formId = flagStr(flags, 'form-id');
+  const layoutId = flagStr(flags, 'layout-id');
+  const multiLayoutId = flagStr(flags, 'multi-layout-id');
+  const title = flagStr(flags, 'request-name') || flagStr(flags, 'title') || '';
+  const remark = flagStr(flags, 'remark', '');
+
+  let fieldMap = {};
+  const fdRaw = flagStr(flags, 'form-data');
+  if (fdRaw) {
+    try { fieldMap = JSON.parse(fdRaw); } catch (e) {
+      throw new E10Error('usage', 'formdata_invalid', `--form-data 不是合法 JSON：${e.message}`);
+    }
+  }
+
+  if (previewOnly) {
+    const result = {
+      ok: true, preview: true, status: 'PREVIEW_ONLY', action: 'workflow.applyViaPortal',
+      workflowId: String(workflowId), userid, title, fields: Object.keys(fieldMap),
+      nextSteps: [
+        '1) 用 --form-data \'{"<字段id>":"<值>"}\' 提供字段；浏览/选项字段用 {"optionId":"..","content":".."}',
+        '2) 加 --yes 真实发起：预建→存字段→提交（不可撤销）',
+        '3) 若缺 form-id/layout-id，可通过 --form-id/--layout-id 显式指定（默认请假申请已知值）',
+      ],
+      warning: '发起并提交会流转流程，不可撤销',
+    };
+    if (flags && flags.__quiet) { flags.__result = result; return result; }
+    json(result);
+    return result;
+  }
+
+  // 真实执行前才加载 profile 并校验连接条件
+  profileName = flagStr(flags, 'profile');
+  profile = store.getProfile(profileName) || {};
+  baseUrl = String(profile.baseUrl || '').replace(/\/+$/, '');
+  if (!baseUrl) throw new E10Error('config', 'baseurl_missing', 'profile 缺少 baseUrl');
+  const eteamsid = getEteamsid(profileName, profile, flags);
+  if (!eteamsid) throw new E10Error('auth', 'portal_session_missing', '缺少门户会话 ETEAMSID');
+
+  const H = {
+    'content-type': 'application/json;charset=UTF-8',
+    accept: 'application/json, text/plain, */*',
+    eteamsid,
+    langtype: flagStr(flags, 'lang', 'zh_CN'),
+    timezoneoffset: flagStr(flags, 'tz', '-480'),
+  };
+  const callApi = async (p, body, ebb) => {
+    const h = { ...H };
+    if (ebb) h.ebbusinessid = ebb;
+    const rsp = await fetch(`${baseUrl}${p}`, {
+      method: body ? 'POST' : 'GET', headers: h,
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'include', signal: AbortSignal.timeout(flagInt(flags, 'timeout', 30000)),
+    });
+    const text = await rsp.text();
+    let data; try { data = JSON.parse(text); } catch { data = { raw: text.slice(0, 2000) }; }
+    return { ok: rsp.ok, status: rsp.status, data };
+  };
+
+  // 1) 预建草稿 + 取鉴权
+  const bp = await callApi(`/api/workflow/core/flowPage/loadBaseParam?isCreate=1&workflowId=${workflowId}`,
+    { workflowId: String(workflowId), isCreate: 1, isMobile: 0 });
+  const cp = (bp.data && bp.data.data && bp.data.data.commonParam) || {};
+  const requestId = cp.requestId;
+  if (!requestId) {
+    const result = { ok: false, status: 'PRECREATE_FAILED', message: 'loadBaseParam 未返回 requestId', raw: JSON.stringify(bp.data).slice(0, 300) };
+    if (flags && flags.__quiet) { flags.__result = result; return result; }
+    json(result); return result;
+  }
+
+  // 字段 → dataDetails（form/core 格式）
+  const dataDetails = Object.entries(fieldMap).map(([fid, v]) => {
+    const ff = { formField: { id: String(fid) } };
+    if (v && typeof v === 'object' && v.optionId) return { ...ff, dataOptions: [{ optionId: String(v.optionId), content: String(v.content || '') }] };
+    return { ...ff, content: String(v) };
+  });
+  const fid = formId || '1029982704398671874';      // 请假申请默认 formId
+  const lid = layoutId || '1029982704398671936';    // 请假申请默认 layoutId
+  const mlid = multiLayoutId || '1029982704398671935';
+  const formData = {
+    module: 'workflow', presetDataId: requestId, dataDetails,
+    client: 'pc', dataStatus: 'submit',
+    form: { id: fid }, formLayout: { id: lid }, multipleLayoutId: mlid,
+  };
+  const saveBody = {
+    module: 'workflow',
+    customParam: {
+      isCreate: true, requestId, isTest: false, secretLevel: '40', secretLevelValidity: '',
+      nodeId: cp.fixedNodeId, workflowId: String(workflowId), type: 2,
+      authSignatureStr: cp.authSignatureStr, authStr: cp.authStr,
+      identityId: userid, identityType: 0, monitorEditFormData: false,
+    },
+    employeeId: userid, permissionId: cp.permissionId || '1029987445992235025',
+    effectValues: [String(workflowId), String(cp.fixedNodeId)], formData,
+  };
+
+  // 2) 存字段
+  const save = await callApi(`/api/workflow/core/form/core/saveFormData?formId=${fid}`, saveBody);
+  const saveOk = save.data && (String(save.data.code) === '200' || save.data.status === true);
+  if (!saveOk) {
+    const result = { ok: false, status: 'SAVE_FAILED', requestId, message: '表单数据保存失败', data: save.data };
+    if (flags && flags.__quiet) { flags.__result = result; return result; }
+    json(result); return result;
+  }
+
+  // 3) 提交流转
+  const fcBody = {
+    workflowId: String(workflowId), isCreate: true, apiModule: 'workflow',
+    identityId: userid, identityType: 0, requestId,
+    userCurrentNodeId: cp.userCurrentNodeId || cp.fixedNodeId,
+    isAgent: false, beAgentId: '0', fixedNodeId: cp.fixedNodeId,
+    authStr: cp.authStr, authSignatureStr: cp.authSignatureStr, isTest: false,
+    pageKey: `create_${workflowId}_${Date.now()}`, requestLevel: '0', secLevel: '40', secValidity: '',
+    needWfBack: true, sameOperateId: null, customBtnId: null, confirmSecondSubmit: false,
+    selectFlowParam: null, freeChoiceNodeIds: null, nodeAddOperators: null,
+    dataId: requestId, recordId: '0',
+    saveFormTime: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    voteSubmit: false, sealId: null, unNeedVerifyPrivacyAgreement: 1, remark,
+    attachments: [], fileData: [], locationData: {},
+    comment: { relevanceList: [], imAtContent: '', originContent: '', atLinkList: [], content: '_weaverMte_' },
+    quoteData: [], fullTextAnnotationData: [],
+    signatureData: { signatureImgId: '' }, userSignatureData: { signatureImgId: '' },
+    src: 'save', clientType: 0,
+  };
+  const sub = await callApi('/api/workflow/core/flow/create', fcBody, requestId);
+  const subData = sub.data || {};
+  const ok = subData.status === true || String(subData.resultType).includes('SUCCESS');
+  const result = {
+    ok, status: ok ? 'CREATED_SUBMITTED' : 'SUBMIT_FAILED',
+    requestId, requestName: subData.requestName || title || '',
+    resultType: subData.resultType || '', message: subData.resultMessage || '',
+    fields: Object.keys(fieldMap), workflowId: String(workflowId), userid,
+    nextStep: ok ? '流程已发起并提交。' : '提交未成功，请检查 resultMessage。',
+  };
+  if (flags && flags.__quiet) { flags.__result = result; return result; }
+  json(result);
+  return result;
+}
+
 async function run(positional, flags) {
   const sub = positional[0];
   if (sub === 'call') return call(positional.slice(1), flags);
   if (sub === 'create-workflow') return createWorkflow(positional.slice(1), flags);
   if (sub === 'submit-workflow') return submitWorkflow(positional.slice(1), flags);
-  throw new E10Error('usage', 'unknown_subcommand', `未知子命令：portal ${sub}（可用：call / create-workflow）`);
+  if (sub === 'apply-workflow') return applyWorkflow(positional.slice(1), flags);
+  throw new E10Error('usage', 'unknown_subcommand', `未知子命令：portal ${sub}（可用：call / create-workflow / submit-workflow / apply-workflow）`);
 }
 
-module.exports = { run, call, createWorkflow, submitWorkflow, getEteamsid, portalHeaders };
+module.exports = { run, call, createWorkflow, submitWorkflow, applyWorkflow, getEteamsid, portalHeaders };

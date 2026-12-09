@@ -324,6 +324,16 @@ await step('portal create-workflow 预览明确提示后续步骤（不建空壳
   assert.match(data.warning, /空壳草稿/);
 });
 
+await step('portal apply-workflow 默认只预览，不真实发起', async () => {
+  const res = await packCli(['portal', 'apply-workflow', '--workflow-id', 'WF1', '--userid', 'U1', '--form-data', '{"f1":"v1"}', '--json']);
+  assert.equal(res.code, 0, res.stderr);
+  const data = JSON.parse(res.stdout);
+  assert.equal(data.preview, true);
+  assert.equal(data.status, 'PREVIEW_ONLY');
+  assert.ok(data.fields.includes('f1'));
+  assert.match(data.warning, /不可撤销/);
+});
+
 await step('portal call 缺少会话时给出明确错误', async () => {
   const freshHome = fs.mkdtempSync(path.join(os.tmpdir(), 'e10-portal-'));
   const freshEnv = { ...env, E10_MCP_HOME: freshHome };
@@ -765,7 +775,7 @@ await step('MCP server 完成 initialize / tools/list / tools/call', async () =>
   const tools = await waitFor(2);
   assert.ok(tools.result.tools.length >= 9);
   const toolNames = tools.result.tools.map((t) => t.name);
-  for (const n of ['e10_envpack_status', 'e10_envpack_distill', 'e10_envpack_publish', 'e10_envpack_sync', 'e10_portal_create_workflow', 'e10_portal_submit_workflow']) {
+  for (const n of ['e10_envpack_status', 'e10_envpack_distill', 'e10_envpack_publish', 'e10_envpack_sync', 'e10_portal_create_workflow', 'e10_portal_submit_workflow', 'e10_portal_apply_workflow']) {
     assert.ok(toolNames.includes(n), `MCP 应暴露 ${n}`);
   }
   const call = await waitFor(3);

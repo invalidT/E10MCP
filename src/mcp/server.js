@@ -142,6 +142,29 @@ const TOOLS = [
       required: ['requestId', 'userid'],
     },
   },
+  {
+    name: 'e10_portal_apply_workflow',
+    description:
+      '一步到位发起并提交流程（真机验证通过的链路）：预建草稿→存表单字段→flow/create 提交流转。默认只预览；传 confirm=true 才真实发起，不可撤销。适合普通用户用门户会话直接发起带完整内容的流程（如请假申请）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workflowId: { type: 'string', description: '流程模板 ID（如请假申请 1029982704398671947）' },
+        userid: { type: 'string', description: '发起人 userid' },
+        formData: {
+          type: 'object',
+          description: '表单字段值：键为字段 id；文本/日期字段填字符串，浏览/选项字段填 {optionId,content}',
+        },
+        requestName: { type: 'string', description: '流程标题（可选，OA 通常自动生成）' },
+        remark: { type: 'string', description: '签字意见（可选）' },
+        formId: { type: 'string', description: '表单 ID（可选，缺省用请假申请已知值）' },
+        layoutId: { type: 'string', description: '布局 ID（可选）' },
+        confirm: { type: 'boolean', description: 'false=仅预览（默认）；true=真实发起' },
+        profile: { type: 'string' },
+      },
+      required: ['workflowId', 'userid', 'formData'],
+    },
+  },
 ];
 
 async function callTool(name, args = {}) {
@@ -260,6 +283,22 @@ async function callTool(name, args = {}) {
       };
       const submitResult = await portal.submitWorkflow([], flags);
       return submitResult || { ok: false, error: 'submit 未返回结果' };
+    }
+    case 'e10_portal_apply_workflow': {
+      const flags = {
+        'workflow-id': args.workflowId,
+        userid: args.userid,
+        'form-data': args.formData ? JSON.stringify(args.formData) : '{}',
+        'request-name': args.requestName || '',
+        remark: args.remark || '',
+        'form-id': args.formId || '',
+        'layout-id': args.layoutId || '',
+        yes: args.confirm === true,
+        profile: args.profile,
+        __quiet: true,
+      };
+      const result = await portal.applyWorkflow([], flags);
+      return result || { ok: false, error: 'apply 未返回结果' };
     }
     case 'e10_api_call': {
       // 版本闸门：配置了仓库但未 sync 时拒绝（MCP 通道同样强制）
